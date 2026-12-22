@@ -41,6 +41,8 @@ Request schema:
 }
 ```
 
+payer_id and payee_id are at most 64 characters. A payer_id must not start with cand_, because that prefix is reserved for reporter ids created by candidate-report conversion.
+
 Response schema:
 
 ```json

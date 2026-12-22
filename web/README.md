@@ -1,3 +1,59 @@
 # web
 
-Owner: Nikhil. Placeholder: nothing is implemented yet. It consumes [docs/API_CONTRACT.md](../docs/API_CONTRACT.md).
+Owner: Nikhil. Vigil demo payment app (React, TypeScript, Vite). It calls the API in [docs/API_CONTRACT.md](../docs/API_CONTRACT.md) before the PIN step and shows the allow, nudge, hold and block flows.
+
+## What is simulated
+- **Payments:** no bank or UPI integration. No money moves.
+- **PIN step:** a confirmation screen. The app never has a PIN or password field.
+- **Call state:** a switch on the form, because phones restrict apps from reading it.
+- **Scores:** the API runs a STUB scorer (hand-picked weights) until the real model is integrated. All data is synthetic.
+- **Dashboard:** `/dashboard` is a placeholder.
+
+## Run (Windows, PowerShell)
+
+Needs Node 20.19 or newer and Python 3.11. Run every block from the repository root.
+
+First time only:
+
+```powershell
+cd api
+py -3.11 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+cd ..\web
+npm ci
+Copy-Item .env.example .env.local
+```
+
+Terminal 1, the API:
+
+```powershell
+cd api
+$env:VIGIL_SCORER = "stub"
+$env:VIGIL_ALLOWED_ORIGINS = "http://localhost:5173"
+.venv\Scripts\python -m uvicorn app.main:create_app --factory --port 8000
+```
+
+Terminal 2, the web app:
+
+```powershell
+cd web
+npm run dev
+```
+
+Open http://localhost:5173. Use that exact address: the API does not allow `127.0.0.1`.
+
+## Test and build
+
+```powershell
+cd web
+npm test
+npm run build
+```
+
+## Demo tips
+- **Demo shortcuts**, at the bottom of the payment form, fills in four scenarios. Press Pay afterwards.
+- For a nudge, pay a new contact 500 with the call switch on.
+- Press **Reset demo data** before each demo. Past choices change later scores, and seeded reports age out.
+
+## Languages
+Strings are in `src/i18n`. English and Hindi are complete. Telugu is empty and falls back to English. A fluent reader must review Hindi and Telugu before the demo. Reasons come from the API, which has only English templates so far.
