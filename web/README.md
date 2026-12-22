@@ -58,5 +58,8 @@ npm run build
 - For a nudge, pay a new contact 500 with the call switch on.
 - Press **Reset demo data** before each demo. Past choices change later scores, and seeded reports age out.
 
+## Waking the API
+A free server sleeps when idle. On load, and after Retry, the app waits up to 90 seconds for `GET /v1/health` and shows "Waking the Vigil service". All other calls stop after 6 seconds. While the tab is visible, the app also calls health every 10 minutes so the server does not sleep during a demo.
+
 ## Languages
 Strings are in `src/i18n`. English and Hindi are complete. Telugu is empty and falls back to English. A fluent reader must review Hindi and Telugu before the demo. Reasons come from the API, which has only English templates so far.
