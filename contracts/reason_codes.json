@@ -1,0 +1,17 @@
+{
+  "version": "1.2",
+  "note": "A code is shown only if its show_if holds on the actual feature values. The anomaly_score contribution is added to R03.",
+  "codes": [
+    {"code": "R01", "show_if": {"all": [{"feature": "is_first_payment_to_payee", "op": "==", "value": 1}]}, "features": ["payee_age_days", "is_first_payment_to_payee"], "en": "You are paying this payee for the first time.", "hi": "", "te": ""},
+    {"code": "R02", "show_if": {"all": [{"feature": "req_pull", "op": "==", "value": 1}]}, "features": ["req_pull"], "en": "This asks you to pay money, not receive it.", "hi": "", "te": ""},
+    {"code": "R03", "show_if": {"all": [{"feature": "amount_ratio_median", "op": ">=", "value": 3}]}, "features": ["amount_ratio_median", "amount_ratio_p90", "log_amount", "anomaly_score"], "en": "This amount is far above what you usually pay.", "hi": "", "te": ""},
+    {"code": "R04", "show_if": {"all": [{"feature": "payee_reports_30d", "op": ">=", "value": 1}]}, "features": ["payee_reports_30d"], "en": "Other people have reported this payee.", "hi": "", "te": ""},
+    {"code": "R05", "show_if": {"all": [{"feature": "active_call", "op": "==", "value": 1}]}, "features": ["active_call", "call_minutes"], "en": "You are on a call. Scammers often stay on the line.", "hi": "", "te": ""},
+    {"code": "R06", "show_if": {"all": [{"feature": "hour_deviation", "op": ">=", "value": 4}]}, "features": ["hour_deviation"], "en": "This payment is at an unusual hour for you.", "hi": "", "te": ""},
+    {"code": "R07", "show_if": {"all": [{"feature": "payments_last_hour", "op": ">=", "value": 3}]}, "features": ["payments_last_hour"], "en": "Several payments in a short time. Check each one.", "hi": "", "te": ""},
+    {"code": "R08", "show_if": {"all": [{"feature": "payee_risk_band", "op": ">=", "value": 2}]}, "features": ["payee_risk_band"], "en": "This number is rated high risk by a fraud indicator.", "hi": "", "te": ""},
+    {"code": "R09", "show_if": {"any": [{"feature": "req_link", "op": "==", "value": 1}, {"feature": "req_qr", "op": "==", "value": 1}]}, "features": ["req_link", "req_qr"], "en": "Scanning or tapping this will send money out, not in.", "hi": "", "te": ""},
+    {"code": "R10", "show_if": {"all": [{"feature": "high_value_new_payee", "op": "==", "value": 1}]}, "features": ["amount_over_10k", "high_value_new_payee"], "en": "A large payment to someone new is a common scam pattern.", "hi": "", "te": ""}
+  ],
+  "safe_action_by_tier": {"allow": "proceed", "nudge": "proceed", "hold": "cancel", "block": "call_bank"}
+}

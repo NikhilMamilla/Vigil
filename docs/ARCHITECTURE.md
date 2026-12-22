@@ -1,0 +1,48 @@
+# Architecture
+
+Contract v1.2. Nothing described here is implemented yet.
+
+## Parts
+1. **Demo app** (`web/`): a mock UPI payment screen that asks for a score before the PIN step, plus a dashboard.
+2. **Risk engine** (`ml/`, served by `api/`): feature building, hard rules and the model scorer.
+3. **Explanation layer** (`api/`): maps model drivers to reason codes and fills the templates.
+4. **Data and ops** (`api/`): SQLite store for payers, payees, payments and feedback; seed data; dashboard queries. All data is synthetic.
+
+## Flow
+1. The app sends `POST /v1/score` before asking for the PIN.
+2. The API loads user and payee state and calls `build_features`.
+3. The API calls `Scorer.score`, then `apply_rules` on the resulting risk.
+4. The tier is the higher of the risk threshold tier and the rule floor. A model score alone never goes above `hold`; only the confirmed-scam rule produces `block`. A rule's risk floor raises the returned risk to max(model risk, floor): 0.90 for the block rule, 0.60 for the pull or link rule.
+5. Reasons are the rules' forced reasons first, then codes from the model drivers. Each must pass its `show_if`; duplicates are dropped and the list is capped by `max_reasons` for the tier.
+6. The app shows the result. Feedback (`cancelled`, `continued`, `reported`) updates the state.
+
+## Ownership
+
+| Path | Owner |
+|------|-------|
+| `ml/` | Mukundh |
+| `api/`, `web/` | Nikhil |
+| `contracts/`, `docs/` | Shared |
+
+## Interface between ml and api
+
+```
+payment     {payer_id, payee_id, amount_inr, request_type, timestamp (tz-aware), active_call, call_minutes}
+user_state  {n_payments, median_amount, p90_amount, usual_hour, payments_last_hour, has_paid_payee}
+payee_state {first_seen_ts or None, reports_30d, risk_band, confirmed_scam}
+RuleResult  {risk, tier_floor, rule_hits: list[str], forced_reasons: list[str]}
+```
+
+```python
+vigil_ml.features.build_features(payment, user_state, payee_state) -> dict  # the 16 features
+vigil_ml.rules.apply_rules(features, payee_state, risk) -> RuleResult
+vigil_ml.scorer.Scorer.load(dir).score(features) -> (risk, drivers)
+```
+
+- `usual_hour` is a circular mean in IST, 0 to 24.
+- `first_seen_ts` is `None` if the payee was never seen.
+- `reports_30d` counts distinct reporters in the 30 days before the payment, using only earlier reports.
+- `confirmed_scam` is true at 3 or more distinct reporters in that window, or risk band 3.
+- A payer with fewer than 5 payments uses the population values in `population.json` inside the artifact directory (VIGIL_MODEL_DIR, default ml/artifacts) (keys `median_amount`, `p90_amount`, `usual_hour`, computed from the training split). A missing file is a hard error. The model files live in the same directory.
+- `rule_hits` holds rule ids and `forced_reasons` holds reason codes, both as defined in `contracts/tiers.json`.
+- `drivers` is a list of `{feature, contribution}` (SHAP). The API maps each feature to a reason code using `contracts/reason_codes.json`, adds the `anomaly_score` contribution to R03, and fills the template in the requested language. Feature names and order are fixed by `contracts/features.json`.

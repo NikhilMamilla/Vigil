@@ -1,0 +1,26 @@
+{
+  "version": "1.2",
+  "nudge_min": 0.30,
+  "hold_min": 0.60,
+  "hold_seconds": 60,
+  "max_reasons": {"allow": 0, "nudge": 1, "hold": 3, "block": 3},
+  "model_max_tier": "hold",
+  "confirmed_scam": {"min_distinct_reports_30d": 3, "or_risk_band": 3},
+  "rules": [
+    {
+      "id": "R_BLOCK_CONFIRMED_SCAM",
+      "when": "payee confirmed_scam",
+      "tier_floor": "block",
+      "risk_floor": 0.90,
+      "forced_reasons": ["R04", "R08"]
+    },
+    {
+      "id": "R_FLOOR_PULL_NEW_HIGH",
+      "when": "(req_pull or req_link) and is_first_payment_to_payee and amount_over_10k",
+      "tier_floor": "hold",
+      "risk_floor": 0.60,
+      "forced_reasons": ["R02", "R09", "R01", "R10"]
+    }
+  ],
+  "reason_order": "Forced reasons first (in rule order), then SHAP-driven codes. Every code must pass its show_if. De-duplicate, then cap at max_reasons for the tier."
+}

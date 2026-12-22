@@ -1,0 +1,23 @@
+{
+  "version": "1.2",
+  "population_fallback": "A payer with fewer than 5 completed payments uses median_amount, p90_amount and usual_hour from population.json inside the artifact directory (VIGIL_MODEL_DIR, default ml/artifacts) (computed from the training split). If the file is missing, fail with a clear error.",
+  "note": "Ordered model input features; the order is part of the contract. The scorer adds one internal feature, anomaly_score (Isolation Forest over log_amount, amount_ratio_median, hour_deviation, payments_last_hour), which API callers never supply.",
+  "features": [
+    {"name": "payee_age_days", "type": "float", "description": "Days since the payee was first seen in the system, at payment time; 0 if new today."},
+    {"name": "is_first_payment_to_payee", "type": "int (0/1)", "description": "1 if this payer has never paid this payee before."},
+    {"name": "req_pull", "type": "int (0/1)", "description": "1 if request_type is pull. request_type pay means req_pull, req_link and req_qr are all 0."},
+    {"name": "req_link", "type": "int (0/1)", "description": "1 if request_type is link."},
+    {"name": "req_qr", "type": "int (0/1)", "description": "1 if request_type is qr."},
+    {"name": "payee_reports_30d", "type": "int", "description": "Number of distinct reporter_ids that reported the payee in the 30 days before the payment time, using only reports dated before it."},
+    {"name": "payee_risk_band", "type": "int (0-3)", "description": "0 none, 1 medium, 2 high, 3 very high. Mock of the DoT FRI rating."},
+    {"name": "log_amount", "type": "float", "description": "ln(1 + amount_inr)."},
+    {"name": "amount_ratio_median", "type": "float", "description": "amount / median of the payer's last 30 completed payments; population median_amount if fewer than 5 payments."},
+    {"name": "amount_ratio_p90", "type": "float", "description": "amount / payer's 90th percentile; population p90_amount if fewer than 5 payments."},
+    {"name": "amount_over_10k", "type": "int (0/1)", "description": "1 if amount_inr >= 10000."},
+    {"name": "hour_deviation", "type": "float", "description": "Circular distance in hours, 0 to 12, between the payment's local (IST) fractional hour and usual_hour; population usual_hour if fewer than 5 payments."},
+    {"name": "payments_last_hour", "type": "int", "description": "Payments by this payer in the last hour."},
+    {"name": "active_call", "type": "int (0/1)", "description": "1 if the payer is on a call."},
+    {"name": "call_minutes", "type": "float", "description": "Minutes on the current call."},
+    {"name": "high_value_new_payee", "type": "int (0/1)", "description": "amount_over_10k * is_first_payment_to_payee."}
+  ]
+}
