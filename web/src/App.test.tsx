@@ -76,9 +76,18 @@ describe('pay form', () => {
     })
   })
 
-  it('shows the payee label and kind from the API', async () => {
+  it('shows only payee labels in the picker, and kinds only in the demo drawer', async () => {
     await openPay()
-    expect(screen.getByRole('radio', { name: /Reported account\s*mule/ })).toBeTruthy()
+    const picker = screen.getByRole('group', { name: en.payee })
+    expect(within(picker).getAllByRole('radio').map((r) => r.closest('label')!.textContent))
+      .toEqual(PERSONA.payees.map((p) => p.label))
+    const drawer = screen.getByText(en.shortcutsTitle).closest('details')!
+    expect(drawer.open).toBe(false)
+    expect(within(drawer).getByText(en.shortcutsHelp).textContent).toMatch(/demo tooling/i)
+    for (const { kind } of PERSONA.payees) {
+      expect(screen.getAllByText(kind)).toHaveLength(1)
+      expect(drawer.contains(screen.getByText(kind))).toBe(true)
+    }
   })
 
   it('blocks a bad amount, explains it and focuses the field', async () => {

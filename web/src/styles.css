@@ -178,8 +178,8 @@ legend,
   accent-color: var(--charcoal);
 }
 
-.grow {
-  flex: 1;
+.shortcuts {
+  margin-top: 16px;
 }
 
 .error {

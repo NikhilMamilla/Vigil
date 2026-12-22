@@ -1,10 +1,13 @@
 from datetime import timedelta
 
 from conftest import new_hold, payload
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.db import utcnow
-from app.models import Base
+from app.config import Settings
+from app.db import to_db, utcnow
+from app.main import create_app
+from app.models import Base, Payment, Report
 
 EMPTY = {"payments_scored": 0, "tiers": {"allow": 0, "nudge": 0, "hold": 0, "block": 0},
          "cancelled": 0, "continued": 0, "reported": 0, "avg_latency_ms": 0, "p95_latency_ms": 0}
@@ -26,6 +29,22 @@ def test_personas(client):
         assert set(p) == {"payer_id", "name", "payees"}
         assert [x["kind"] for x in p["payees"]] == ["honest", "new", "mule"]
         assert set(p["payees"][0]) == {"payee_id", "label", "kind"}
+
+
+def test_missing_database_is_created_and_seeded_on_start(tmp_path):
+    path = tmp_path / "fresh.db"
+    settings = Settings(_env_file=None, scorer="stub", db_url=f"sqlite:///{path}")
+    assert not path.exists()
+    with TestClient(create_app(settings)) as fresh:
+        assert len(fresh.get("/v1/demo/personas").json()["personas"]) == 6
+        with fresh.app.state.sessions() as s:
+            newest = s.scalars(select(Payment.ts).order_by(Payment.ts.desc())).first()
+            assert to_db(utcnow() - timedelta(days=2)) < newest < to_db(utcnow())  # dates follow today
+            assert s.scalars(select(Report.ts)).first() > to_db(utcnow() - timedelta(days=30))
+        blocked = fresh.post("/v1/score", json=payload(payee_id="payee_mule_1")).json()
+        assert blocked["tier"] == "block"
+    with TestClient(create_app(settings)) as again:  # a restart that keeps the file keeps its data
+        assert again.get("/v1/dashboard/summary?window_hours=48").json()["payments_scored"] == 1
 
 
 def test_reset_restores_exactly_the_seed(client, session):

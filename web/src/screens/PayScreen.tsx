@@ -53,8 +53,7 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
                 checked={form.payeeId === p.payee_id}
                 onChange={() => set({ payeeId: p.payee_id })}
               />
-              <span className="grow">{p.label}</span>
-              <span className="tag">{p.kind}</span>
+              <span>{p.label}</span>
             </label>
           ))}
         </fieldset>

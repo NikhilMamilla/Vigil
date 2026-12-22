@@ -16,7 +16,16 @@ export function DemoShortcuts({ persona, busy, onFill, onReset }: Props) {
     <details>
       <summary>{t('shortcutsTitle')}</summary>
       <p>{t('shortcutsHelp')}</p>
-      <div className="stack">
+      <h2>{t('shortcutsKinds')}</h2>
+      <ul className="plain" data-testid="payee-kinds">
+        {persona.payees.map((p) => (
+          <li className="row" key={p.payee_id}>
+            <span>{p.label}</span>
+            <span className="tag">{p.kind}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="stack shortcuts">
         {SHORTCUTS.map((s) => (
           <button key={s} disabled={busy} onClick={() => onFill(shortcutForm(s, persona))}>
             {t(`shortcut_${s}`)}
