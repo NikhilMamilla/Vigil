@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from conftest import new_hold, payload
@@ -8,6 +9,7 @@ from app.config import Settings
 from app.db import to_db, utcnow
 from app.main import create_app
 from app.models import Base, Payment, Report
+from app.services import seed
 
 EMPTY = {"payments_scored": 0, "tiers": {"allow": 0, "nudge": 0, "hold": 0, "block": 0},
          "cancelled": 0, "continued": 0, "reported": 0, "avg_latency_ms": 0, "p95_latency_ms": 0}
@@ -45,6 +47,13 @@ def test_missing_database_is_created_and_seeded_on_start(tmp_path):
         assert blocked["tier"] == "block"
     with TestClient(create_app(settings)) as again:  # a restart that keeps the file keeps its data
         assert again.get("/v1/dashboard/summary?window_hours=48").json()["payments_scored"] == 1
+
+
+def test_payee_labels_do_not_reveal_the_answer(client):
+    labels = {p["payee_id"]: p["label"] for p in seed.load()["payees"]}
+    assert labels["payee_mule_1"] == "Quick Refund Desk"
+    banned = re.compile("mule|scam|fraud|report|risk|honest|suspicious", re.IGNORECASE)
+    assert [label for label in labels.values() if banned.search(label)] == []
 
 
 def test_reset_restores_exactly_the_seed(client, session):

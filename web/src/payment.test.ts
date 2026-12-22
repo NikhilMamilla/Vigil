@@ -6,9 +6,9 @@ import { istTimestamp, parseAmount, parseMinutes, screenForTier, shortcutForm } 
 const persona: Persona = {
   payer_id: 'payer_demo_1', name: 'Asha',
   payees: [
-    { payee_id: 'shop', label: 'Shop', kind: 'honest' },
-    { payee_id: 'fresh', label: 'New contact', kind: 'new' },
-    { payee_id: 'mule', label: 'Reported account', kind: 'mule' },
+    { payee_id: 'payee_grocer_1', label: 'Shop', kind: 'honest' },
+    { payee_id: 'payee_new_1', label: 'New contact', kind: 'new' },
+    { payee_id: 'payee_mule_1', label: 'Any name at all', kind: 'mule' },
   ],
 }
 
@@ -34,12 +34,12 @@ describe('payment rules', () => {
     expect(Date.parse(istTimestamp(now))).toBe(now)
   })
 
-  it('fills the four demo shortcuts from the persona payees', () => {
-    expect(shortcutForm('honest', persona)).toMatchObject({ payeeId: 'shop', amount: '700', requestType: 'pay', onCall: false })
-    expect(shortcutForm('pull', persona)).toMatchObject({ payeeId: 'fresh', requestType: 'pull', onCall: false })
+  it('fills the four demo shortcuts by payee id', () => {
+    expect(shortcutForm('honest', persona)).toMatchObject({ payeeId: 'payee_grocer_1', amount: '700', requestType: 'pay', onCall: false })
+    expect(shortcutForm('pull', persona)).toMatchObject({ payeeId: 'payee_new_1', requestType: 'pull', onCall: false })
     expect(Number(shortcutForm('pull', persona).amount)).toBeGreaterThan(10000)
-    expect(shortcutForm('impersonation', persona)).toMatchObject({ payeeId: 'fresh', requestType: 'pay', onCall: true })
-    expect(shortcutForm('reported', persona)).toMatchObject({ payeeId: 'mule' })
+    expect(shortcutForm('impersonation', persona)).toMatchObject({ payeeId: 'payee_new_1', requestType: 'pay', onCall: true })
+    expect(shortcutForm('reported', persona)).toMatchObject({ payeeId: 'payee_mule_1' })
   })
 })
 

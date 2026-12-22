@@ -7,6 +7,7 @@ import hi from './i18n/hi.json'
 
 vi.mock('./api', async (original) => ({
   ...(await original<typeof api>()),
+  fetchHealth: vi.fn(),
   fetchPersonas: vi.fn(),
   scorePayment: vi.fn(),
   sendFeedback: vi.fn(),
@@ -19,7 +20,7 @@ const PERSONA: api.Persona = {
   payees: [
     { payee_id: 'payee_grocer_1', label: 'Fresh Basket Grocers', kind: 'honest' },
     { payee_id: 'payee_new_1', label: 'New contact', kind: 'new' },
-    { payee_id: 'payee_mule_1', label: 'Reported account', kind: 'mule' },
+    { payee_id: 'payee_mule_1', label: 'Quick Refund Desk', kind: 'mule' },
   ],
 }
 
@@ -53,6 +54,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   window.history.replaceState(null, '', '/')
+  mocked.fetchHealth.mockResolvedValue()
   mocked.fetchPersonas.mockResolvedValue([PERSONA])
   mocked.sendFeedback.mockResolvedValue('ok')
   mocked.resetDemo.mockResolvedValue({ status: 'ok' })
@@ -141,6 +143,177 @@ describe('pay form', () => {
     await click(en.resetDemo)
     expect(mocked.resetDemo).toHaveBeenCalledOnce()
     expect(screen.getByText(en.resetDone)).toBeTruthy()
+  })
+})
+
+describe('neutral wording', () => {
+  const BANNED = /mule|scam|fraud|report|risk|honest|suspicious|धोखा|ठग|शिकायत|जोखिम|ईमानदार|संदिग्ध/i
+
+  it.each([['en', en], ['hi', hi]] as const)('shows no telling words on the Pay screen in %s', async (lang, strings) => {
+    mocked.scorePayment.mockRejectedValue(new api.ApiError('rejected', 422))
+    await openPay()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: lang } })
+    const visible = () => {
+      const page = document.body.cloneNode(true) as HTMLElement
+      const drawer = page.querySelector('details')!
+      expect(drawer.textContent).toMatch(BANNED) // control: the scan does find these words
+      drawer.remove()
+      return page.textContent
+    }
+    fireEvent.click(screen.getByRole('switch'))
+    type(strings.callMinutes, '99')
+    await click(strings.payButton)
+    expect(visible()).toContain(strings.amountError)
+    expect(visible()).toContain(strings.minutesError)
+    expect(visible()).not.toMatch(BANNED)
+    type(strings.callMinutes, '5')
+    type(strings.amount, '700')
+    await click(strings.payButton)
+    expect(visible()).toContain(strings.rejected)
+    expect(visible()).not.toMatch(BANNED)
+    for (const text of [strings.checking, strings.resetDone]) expect(text).not.toMatch(BANNED)
+  })
+})
+
+describe('waking the service', () => {
+  const never = (timeout = 90_000) =>
+    new Promise<void>((_, reject) => setTimeout(() => reject(unreachable()), timeout))
+  const start = () => act(async () => void render(<App />))
+  const setVisibility = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+    fireEvent(document, new Event('visibilitychange'))
+  }
+  afterEach(() => void vi.restoreAllMocks())
+
+  it('shows the wake screen while health is pending, then the personas', async () => {
+    let wake!: () => void
+    mocked.fetchHealth.mockReturnValue(new Promise((resolve) => (wake = resolve)))
+    await start()
+    expect(heading().textContent).toBe('Waking the Vigil service')
+    expect(screen.getByText('The demo server sleeps when idle. This can take up to a minute.')).toBeTruthy()
+    expect(document.activeElement).toBe(heading())
+    await pass(40_000)
+    expect(heading().textContent).toBe(en.wakeTitle)
+    expect(mocked.fetchPersonas).not.toHaveBeenCalled()
+    await act(async () => wake())
+    expect(heading().textContent).toBe(en.personaTitle)
+  })
+
+  it('counts every second but announces every 10', async () => {
+    mocked.fetchHealth.mockImplementation(never)
+    await start()
+    const spoken = screen.getByTestId('elapsed-spoken')
+    expect(spoken.getAttribute('aria-live')).toBe('polite')
+    const heard = new Set<string>()
+    const seen = new Set<string>()
+    for (let i = 0; i < 35; i++) {
+      heard.add(spoken.textContent!)
+      seen.add(screen.getByTestId('elapsed').textContent!)
+      await pass(1_000)
+    }
+    expect([...heard]).toEqual(['', '10 seconds so far', '20 seconds so far', '30 seconds so far'])
+    expect(seen.size).toBe(35)
+  })
+
+  it.each([
+    ['never answers', never],
+    ['refuses at once', () => Promise.reject(unreachable())],
+  ])('gives up after 90 seconds when the server %s', async (_, health) => {
+    mocked.fetchHealth.mockImplementation(health)
+    await start()
+    await pass(89_000)
+    expect(heading().textContent).toBe(en.wakeTitle)
+    await pass(1_000)
+    expect(heading().textContent).toBe(en.unreachableTitle)
+  })
+
+  it('keeps trying when the first answers are quick failures', async () => {
+    mocked.fetchHealth.mockRejectedValueOnce(unreachable()).mockRejectedValueOnce(unreachable())
+    await start()
+    expect(heading().textContent).toBe(en.wakeTitle)
+    await pass(6_000)
+    expect(heading().textContent).toBe(en.personaTitle)
+  })
+
+  it('Retry starts the wake flow again from zero', async () => {
+    mocked.fetchHealth.mockImplementation(never)
+    await start()
+    await pass(90_000)
+    await click(en.retry)
+    expect(heading().textContent).toBe(en.wakeTitle)
+    expect(screen.getByTestId('elapsed').textContent).toBe('0 seconds so far')
+    await pass(89_000)
+    expect(heading().textContent).toBe(en.wakeTitle)
+    await pass(1_000)
+    expect(heading().textContent).toBe(en.unreachableTitle)
+  })
+
+  it('wakes the service before repeating an action that failed', async () => {
+    mocked.scorePayment.mockRejectedValueOnce(unreachable()).mockResolvedValueOnce(result('hold'))
+    await openPay()
+    type(en.amount, '700')
+    await click(en.payButton)
+    mocked.fetchHealth.mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 20_000)))
+    await click(en.retry)
+    expect(heading().textContent).toBe(en.wakeTitle)
+    expect(mocked.scorePayment).toHaveBeenCalledTimes(1)
+    await pass(20_000)
+    expect(heading().textContent).toBe(en.holdTitle)
+    expect(screen.getByTestId('countdown').textContent).toBe('60 seconds left')
+  })
+
+  it('does not mention the stub scorer', async () => {
+    await start()
+    expect(document.body.textContent).not.toMatch(/stub/i)
+  })
+
+  it('keeps the server awake every 10 minutes, only while the tab is visible', async () => {
+    const minutes = (n: number) => pass(n * 60_000)
+    setVisibility('visible')
+    await openPay()
+    mocked.fetchHealth.mockClear()
+    await minutes(9)
+    expect(mocked.fetchHealth).not.toHaveBeenCalled()
+    await minutes(1)
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(1)
+    await minutes(10)
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(2)
+    setVisibility('hidden')
+    await minutes(60)
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(2)
+    setVisibility('visible')
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(3)
+  })
+
+  it('is not postponed by frequent tab switching', async () => {
+    setVisibility('visible')
+    await openPay()
+    mocked.fetchHealth.mockClear()
+    for (let i = 0; i < 10; i++) {
+      setVisibility('hidden')
+      await pass(30_000)
+      setVisibility('visible')
+      await pass(30_000)
+    }
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends no keep-alive before the service is awake, and ignores a failed one', async () => {
+    setVisibility('visible')
+    mocked.fetchHealth.mockImplementation(never)
+    await start()
+    await pass(90_000)
+    mocked.fetchHealth.mockClear()
+    await pass(30 * 60_000)
+    expect(mocked.fetchHealth).not.toHaveBeenCalled()
+    mocked.fetchHealth.mockResolvedValueOnce()
+    await click(en.retry)
+    expect(heading().textContent).toBe(en.personaTitle)
+    mocked.fetchHealth.mockClear()
+    mocked.fetchHealth.mockRejectedValue(unreachable())
+    await pass(10 * 60_000)
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(1)
+    expect(heading().textContent).toBe(en.personaTitle)
   })
 })
 

@@ -44,9 +44,9 @@ After this, every push to `main` redeploys the API.
    ```
 
 3. Save and let the service redeploy.
-4. Open the Vercel URL. You should see "Who are you?" with six names.
+4. Open the Vercel URL. You may see "Waking the Vigil service" for up to a minute, then "Who are you?" with six names.
 
-Vercel also makes a separate preview address for each branch. Those are not in the list, so they show "Cannot reach the Vigil service". That is expected.
+Vercel also makes a separate preview address for each branch. Those are not in the list, so they show "Waking the Vigil service" for 90 seconds and then "Cannot reach the Vigil service". That is expected.
 
 ## 4. Smoke test
 
@@ -96,18 +96,23 @@ Then in the browser:
 
 ## 5. Before every demo or recording
 
-The free API sleeps after 15 minutes without requests, and waking it takes about a minute. The web app gives up after 6 seconds, so it shows "Cannot reach the Vigil service" while the API wakes.
+The free API sleeps after 15 minutes without requests, and waking it takes about a minute.
 
-1. Open the Render URL with `/v1/health` and wait for `"status":"ok"`.
+- **On load,** the app shows "Waking the Vigil service" and waits up to 90 seconds. After that it shows "Cannot reach the Vigil service", and **Retry** starts the wait again.
+- **While the app is open in a visible tab,** it calls the health address every 10 minutes, so the server stays awake. This stops when the tab is hidden or closed, and does not run on `/dashboard`.
+
+The keep-alive cannot wake a server that is already asleep, so before presenting or recording:
+
+1. Open the Render URL with `/v1/health` once and wait for `"status":"ok"`.
 2. Open the app and choose a person.
 3. Open **Demo shortcuts** and press **Reset demo data**.
-4. Start within 15 minutes.
+4. Keep the app's tab visible until you start.
 
 ## Problems
 
 | What you see | What to check |
 |--------------|---------------|
-| "Cannot reach the Vigil service" | The API may be asleep: open the health address, wait, press Retry. If it stays, check `VITE_API_BASE_URL` and `VIGIL_ALLOWED_ORIGINS`. |
+| "Cannot reach the Vigil service" | Press Retry: the app then waits up to 90 seconds for the API to wake. If the message returns, check `VITE_API_BASE_URL` and `VIGIL_ALLOWED_ORIGINS`. |
 | Health works but the app does not | `VIGIL_ALLOWED_ORIGINS` must match the Vercel URL exactly, with no `/` at the end. |
 | Vercel build cannot find `package.json` | Set **Root Directory** to `web`. |
 | Render deploy fails at start | Read the service's **Logs**. With `VIGIL_SCORER=ml`, the API refuses to start without the model package and its files. |
