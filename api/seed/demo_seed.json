@@ -11,7 +11,7 @@
     {"payee_id": "payee_transport_1", "label": "Local Goods Transport", "kind": "honest", "first_seen_days_ago": 350, "risk_band": 0},
     {"payee_id": "payee_landlord_1", "label": "House Rent", "kind": "honest", "first_seen_days_ago": 450, "risk_band": 0},
     {"payee_id": "payee_new_1", "label": "New contact", "kind": "new", "first_seen_days_ago": null, "risk_band": 0},
-    {"payee_id": "payee_mule_1", "label": "Reported account", "kind": "mule", "first_seen_days_ago": 20, "risk_band": 2}
+    {"payee_id": "payee_mule_1", "label": "Quick Refund Desk", "kind": "mule", "first_seen_days_ago": 20, "risk_band": 2}
   ],
   "reports": [
     {"payee_id": "payee_mule_1", "reporter_id": "payer_other_1", "days_ago": 2},
