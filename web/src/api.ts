@@ -48,11 +48,16 @@ export class ApiError extends Error {
 }
 
 export const TIMEOUT_MS = 6000
+export const WAKE_TIMEOUT_MS = 90_000 // health only: a sleeping server needs about a minute
 const BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
-async function call<T>(path: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
+async function call<T>(
+  path: string,
+  body?: unknown,
+  { method = body ? 'POST' : 'GET', timeout = TIMEOUT_MS } = {},
+): Promise<T> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeout)
   try {
     const response = await fetch(BASE + path, {
       method,
@@ -71,6 +76,10 @@ async function call<T>(path: string, body?: unknown, method = body ? 'POST' : 'G
   }
 }
 
+export const fetchHealth = async (timeout = WAKE_TIMEOUT_MS): Promise<void> => {
+  await call<{ status: string }>('/v1/health', undefined, { timeout })
+}
+
 export const fetchPersonas = async () =>
   (await call<{ personas: Persona[] }>('/v1/demo/personas')).personas
 
@@ -86,4 +95,4 @@ export async function sendFeedback(request_id: string, outcome: Outcome): Promis
   }
 }
 
-export const resetDemo = () => call<{ status: 'ok' }>('/v1/demo/reset', undefined, 'POST')
+export const resetDemo = () => call<{ status: 'ok' }>('/v1/demo/reset', undefined, { method: 'POST' })

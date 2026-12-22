@@ -7,6 +7,8 @@ import { PayScreen } from './screens/PayScreen'
 import { PersonaScreen } from './screens/PersonaScreen'
 import { PinScreen } from './screens/PinScreen'
 import { BlockScreen, HoldScreen } from './screens/StopScreen'
+import { WakeScreen } from './screens/WakeScreen'
+import { useKeepAlive, wakeService } from './wake'
 
 type Step =
   | { at: 'persona' }
@@ -53,30 +55,38 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
   const [form, setForm] = useState<Form | null>(null)
   const [step, setStep] = useState<Step>({ at: 'persona' })
   const [busy, setBusy] = useState(false)
+  const [waking, setWaking] = useState(true)
   const [notice, setNotice] = useState<Key | null>(null)
   const [retry, setRetry] = useState<(() => void) | null>(null)
 
-  /** Runs one API action. A dead service offers a retry of the same action. */
-  async function run(action: () => Promise<void>) {
+  useKeepAlive(!waking && !retry)
+
+  /**
+   * Runs one API action. If the service is unreachable, Retry wakes it first and then repeats
+   * the same action, so a cancellation or report is not lost.
+   */
+  async function run(action: () => Promise<void>, wakeFirst = false) {
     setBusy(true)
     setNotice(null)
+    setRetry(null)
+    setWaking(wakeFirst)
     try {
+      if (wakeFirst) await wakeService()
       await action()
-      setRetry(null)
     } catch (error) {
       if (error instanceof api.ApiError && error.kind === 'rejected') {
-        setRetry(null)
         setNotice('rejected')
       } else {
-        setRetry(() => () => void run(action))
+        setRetry(() => () => void run(action, true))
       }
     } finally {
+      setWaking(false)
       setBusy(false)
     }
   }
 
   const loadPersonas = async () => setPersonas(await api.fetchPersonas())
-  useEffect(() => void run(loadPersonas), []) // once, on start
+  useEffect(() => void run(loadPersonas, true), []) // once, on start
 
   function choose(next: api.Persona) {
     setPersona(next)
@@ -116,7 +126,8 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
   }
 
   function screen(): ReactNode {
-    if (retry) return <UnreachableScreen busy={busy} onRetry={retry} />
+    if (waking) return <WakeScreen />
+    if (retry) return <UnreachableScreen onRetry={retry} />
     if (!personas) return <p role="status">{t('loading')}</p>
     if (step.at === 'done') return <DoneScreen ending={step.ending} onAgain={() => choose(persona!)} />
     if (step.at === 'persona' || !persona || !form) return <PersonaScreen personas={personas} onChoose={choose} />

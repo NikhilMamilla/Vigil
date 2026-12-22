@@ -16,13 +16,13 @@ export function DoneScreen({ ending, onAgain }: { ending: Ending; onAgain: () =>
   )
 }
 
-export function UnreachableScreen({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
+export function UnreachableScreen({ onRetry }: { onRetry: () => void }) {
   const t = useT()
   return (
     <>
       <Heading>{t('unreachableTitle')}</Heading>
       <p>{t('unreachableText')}</p>
-      <button className="primary" disabled={busy} onClick={onRetry}>
+      <button className="primary" onClick={onRetry}>
         {t('retry')}
       </button>
     </>

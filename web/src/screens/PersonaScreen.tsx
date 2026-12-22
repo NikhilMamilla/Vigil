@@ -6,7 +6,7 @@ export function PersonaScreen({ personas, onChoose }: { personas: Persona[]; onC
   const t = useT()
   return (
     <>
-      <Heading focus={false}>{t('personaTitle')}</Heading>
+      <Heading>{t('personaTitle')}</Heading>
       <p>{personas.length ? t('personaHelp') : t('personaEmpty')}</p>
       <ul className="stack plain">
         {personas.map((p) => (

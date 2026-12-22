@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, fetchPersonas, resetDemo, scorePayment, sendFeedback, TIMEOUT_MS, type ScoreRequest } from './api'
+import { ApiError, fetchHealth, fetchPersonas, resetDemo, scorePayment, sendFeedback, TIMEOUT_MS, type ScoreRequest } from './api'
 
 const fetchMock = vi.fn()
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status })
@@ -47,19 +47,32 @@ describe('API client', () => {
     expect((error as ApiError).kind).toBe(kind)
   })
 
-  it('gives up after 6 seconds, not before', async () => {
+  it.each([
+    ['personas', 6000, () => fetchPersonas()],
+    ['score', 6000, () => scorePayment(request)],
+    ['feedback', 6000, () => sendFeedback('id-1', 'cancelled')],
+    ['health', 90_000, () => fetchHealth()],
+  ] as [string, number, () => Promise<unknown>][])('gives up on %s after %i ms, not before', async (_name, limit, send) => {
     vi.useFakeTimers()
     expect(TIMEOUT_MS).toBe(6000)
     fetchMock.mockImplementation((_, init: RequestInit) => new Promise((_, reject) => {
       init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
     }))
     let failure: unknown
-    const pending = fetchPersonas().catch((e: unknown) => (failure = e))
-    await vi.advanceTimersByTimeAsync(5999)
+    const pending = send().catch((e: unknown) => (failure = e))
+    await vi.advanceTimersByTimeAsync(limit - 1)
     expect(failure).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
     await pending
     expect((failure as ApiError).kind).toBe('unreachable')
+  })
+
+  it('checks health with a plain GET', async () => {
+    fetchMock.mockResolvedValue(reply(200, { status: 'ok', scorer: 'stub' }))
+    await fetchHealth()
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/v1\/health$/)
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET')
+    expect(fetchMock.mock.calls[0][1].body).toBeUndefined()
   })
 
   it('resets with a POST and no body', async () => {
