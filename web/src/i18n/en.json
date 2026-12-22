@@ -58,6 +58,7 @@
   "rejected": "The service could not accept these details. Check them and try again.",
   "shortcutsTitle": "Demo shortcuts",
   "shortcutsHelp": "Demo tooling, not part of the product. Each button fills in the form above.",
+  "shortcutsKinds": "Payee types in the demo data",
   "shortcut_honest": "Honest repeat payment",
   "shortcut_pull": "Request from a new payee above 10,000",
   "shortcut_impersonation": "Impersonation: new payee, high amount, on a call",
