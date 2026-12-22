@@ -1,0 +1,120 @@
+{
+  "note": "Synthetic demo data, hand-written. Dates are days before the reset day (IST). Payments are [days_ago, time, payee_id, amount_inr].",
+  "payees": [
+    {"payee_id": "payee_grocer_1", "label": "Fresh Basket Grocers", "kind": "honest", "first_seen_days_ago": 420, "risk_band": 0},
+    {"payee_id": "payee_power_1", "label": "City Electricity Board", "kind": "honest", "first_seen_days_ago": 600, "risk_band": 0},
+    {"payee_id": "payee_metro_1", "label": "Metro Card Recharge", "kind": "honest", "first_seen_days_ago": 510, "risk_band": 0},
+    {"payee_id": "payee_pharmacy_1", "label": "Care Plus Pharmacy", "kind": "honest", "first_seen_days_ago": 380, "risk_band": 0},
+    {"payee_id": "payee_canteen_1", "label": "Campus Canteen", "kind": "honest", "first_seen_days_ago": 300, "risk_band": 0},
+    {"payee_id": "payee_books_1", "label": "Corner Book Stall", "kind": "honest", "first_seen_days_ago": 270, "risk_band": 0},
+    {"payee_id": "payee_wholesale_1", "label": "Sri Lakshmi Wholesale", "kind": "honest", "first_seen_days_ago": 700, "risk_band": 0},
+    {"payee_id": "payee_transport_1", "label": "Local Goods Transport", "kind": "honest", "first_seen_days_ago": 350, "risk_band": 0},
+    {"payee_id": "payee_landlord_1", "label": "House Rent", "kind": "honest", "first_seen_days_ago": 450, "risk_band": 0},
+    {"payee_id": "payee_new_1", "label": "New contact", "kind": "new", "first_seen_days_ago": null, "risk_band": 0},
+    {"payee_id": "payee_mule_1", "label": "Reported account", "kind": "mule", "first_seen_days_ago": 20, "risk_band": 2}
+  ],
+  "reports": [
+    {"payee_id": "payee_mule_1", "reporter_id": "payer_other_1", "days_ago": 2},
+    {"payee_id": "payee_mule_1", "reporter_id": "payer_other_2", "days_ago": 5},
+    {"payee_id": "payee_mule_1", "reporter_id": "payer_other_3", "days_ago": 9},
+    {"payee_id": "payee_mule_1", "reporter_id": "payer_other_4", "days_ago": 14}
+  ],
+  "users": [
+    {
+      "payer_id": "payer_demo_1", "name": "Asha", "persona": "salaried",
+      "sample_payees": ["payee_grocer_1", "payee_new_1", "payee_mule_1"],
+      "payments": [
+        [1, "19:10", "payee_grocer_1", 640], [2, "18:45", "payee_metro_1", 200], [3, "19:30", "payee_grocer_1", 820],
+        [5, "19:05", "payee_pharmacy_1", 365], [6, "18:20", "payee_grocer_1", 710], [8, "19:40", "payee_metro_1", 200],
+        [9, "19:15", "payee_grocer_1", 555], [11, "20:05", "payee_grocer_1", 930], [12, "18:50", "payee_power_1", 1840],
+        [14, "19:20", "payee_grocer_1", 610], [15, "18:35", "payee_metro_1", 300], [17, "19:25", "payee_pharmacy_1", 480],
+        [18, "19:00", "payee_grocer_1", 760], [20, "19:45", "payee_grocer_1", 690], [22, "09:15", "payee_landlord_1", 14000],
+        [23, "19:10", "payee_metro_1", 200], [25, "19:35", "payee_grocer_1", 880], [27, "18:40", "payee_grocer_1", 530],
+        [29, "20:10", "payee_pharmacy_1", 290], [30, "19:05", "payee_grocer_1", 745], [32, "18:55", "payee_metro_1", 300],
+        [34, "19:30", "payee_grocer_1", 670], [36, "19:15", "payee_grocer_1", 990], [38, "19:50", "payee_pharmacy_1", 415],
+        [40, "18:30", "payee_grocer_1", 580], [42, "19:20", "payee_power_1", 1720], [44, "19:00", "payee_grocer_1", 725],
+        [46, "18:45", "payee_metro_1", 200], [49, "19:40", "payee_grocer_1", 860], [52, "09:20", "payee_landlord_1", 14000]
+      ]
+    },
+    {
+      "payer_id": "payer_demo_2", "name": "Ravi", "persona": "student",
+      "sample_payees": ["payee_canteen_1", "payee_new_1", "payee_mule_1"],
+      "payments": [
+        [1, "13:05", "payee_canteen_1", 80], [2, "13:20", "payee_canteen_1", 95], [3, "12:50", "payee_canteen_1", 70],
+        [4, "13:15", "payee_metro_1", 100], [5, "13:10", "payee_canteen_1", 110], [7, "12:55", "payee_canteen_1", 65],
+        [8, "13:30", "payee_books_1", 240], [9, "13:00", "payee_canteen_1", 85], [10, "13:25", "payee_canteen_1", 90],
+        [11, "12:45", "payee_metro_1", 100], [12, "13:10", "payee_canteen_1", 75], [14, "13:35", "payee_canteen_1", 120],
+        [15, "13:05", "payee_canteen_1", 80], [16, "12:55", "payee_books_1", 160], [18, "13:20", "payee_canteen_1", 90],
+        [19, "13:15", "payee_canteen_1", 70], [21, "13:00", "payee_metro_1", 150], [22, "13:40", "payee_canteen_1", 105],
+        [23, "12:50", "payee_canteen_1", 85], [24, "13:10", "payee_canteen_1", 60], [26, "13:25", "payee_pharmacy_1", 130],
+        [28, "13:05", "payee_canteen_1", 95], [29, "13:15", "payee_canteen_1", 80], [31, "12:40", "payee_metro_1", 100],
+        [32, "13:30", "payee_canteen_1", 115], [33, "13:00", "payee_canteen_1", 75], [35, "13:20", "payee_books_1", 310],
+        [36, "12:55", "payee_canteen_1", 90], [38, "13:10", "payee_canteen_1", 85], [39, "13:05", "payee_canteen_1", 70]
+      ]
+    },
+    {
+      "payer_id": "payer_demo_3", "name": "Meena", "persona": "shopkeeper",
+      "sample_payees": ["payee_wholesale_1", "payee_new_1", "payee_mule_1"],
+      "payments": [
+        [1, "11:10", "payee_wholesale_1", 5200], [2, "10:40", "payee_transport_1", 900], [3, "11:30", "payee_wholesale_1", 4800],
+        [4, "11:05", "payee_wholesale_1", 6100], [6, "10:55", "payee_transport_1", 850], [7, "11:20", "payee_wholesale_1", 5600],
+        [8, "11:45", "payee_wholesale_1", 7300], [10, "10:35", "payee_transport_1", 1100], [11, "11:15", "payee_wholesale_1", 4500],
+        [12, "11:00", "payee_power_1", 3900], [13, "11:25", "payee_wholesale_1", 5900], [15, "10:50", "payee_wholesale_1", 6800],
+        [16, "11:35", "payee_transport_1", 950], [17, "11:10", "payee_wholesale_1", 5100], [18, "12:05", "payee_wholesale_1", 11500],
+        [20, "10:45", "payee_transport_1", 900], [21, "11:20", "payee_wholesale_1", 6400], [22, "11:00", "payee_wholesale_1", 4950],
+        [24, "11:40", "payee_grocer_1", 720], [25, "10:55", "payee_wholesale_1", 5750], [26, "11:15", "payee_transport_1", 1050],
+        [28, "11:30", "payee_wholesale_1", 6200], [29, "11:05", "payee_wholesale_1", 5350], [31, "10:40", "payee_transport_1", 880],
+        [32, "11:25", "payee_wholesale_1", 7000], [34, "11:10", "payee_wholesale_1", 4700], [36, "11:50", "payee_landlord_1", 12000],
+        [37, "11:00", "payee_wholesale_1", 5500], [39, "10:50", "payee_transport_1", 920], [41, "11:20", "payee_wholesale_1", 6000]
+      ]
+    },
+    {
+      "payer_id": "payer_demo_4", "name": "Suresh", "persona": "senior",
+      "sample_payees": ["payee_pharmacy_1", "payee_new_1", "payee_mule_1"],
+      "payments": [
+        [1, "10:05", "payee_pharmacy_1", 450], [3, "09:50", "payee_grocer_1", 380], [4, "10:20", "payee_pharmacy_1", 620],
+        [6, "10:10", "payee_grocer_1", 410], [8, "09:40", "payee_grocer_1", 350], [9, "10:30", "payee_pharmacy_1", 540],
+        [11, "10:00", "payee_power_1", 1250], [13, "09:55", "payee_grocer_1", 295], [15, "10:15", "payee_pharmacy_1", 480],
+        [17, "10:25", "payee_grocer_1", 430], [19, "09:45", "payee_grocer_1", 365], [21, "10:05", "payee_pharmacy_1", 710],
+        [23, "10:35", "payee_grocer_1", 320], [25, "10:00", "payee_pharmacy_1", 455], [27, "09:50", "payee_grocer_1", 390],
+        [29, "10:10", "payee_pharmacy_1", 520], [31, "10:20", "payee_grocer_1", 405], [33, "09:35", "payee_grocer_1", 340],
+        [35, "10:15", "payee_pharmacy_1", 590], [37, "10:05", "payee_grocer_1", 375], [40, "09:55", "payee_power_1", 1180],
+        [42, "10:30", "payee_pharmacy_1", 465], [44, "10:00", "payee_grocer_1", 310], [46, "10:10", "payee_grocer_1", 420],
+        [48, "09:45", "payee_pharmacy_1", 640], [51, "10:25", "payee_grocer_1", 355], [53, "10:05", "payee_pharmacy_1", 500],
+        [55, "09:50", "payee_grocer_1", 385], [58, "10:15", "payee_pharmacy_1", 475], [60, "10:00", "payee_grocer_1", 330]
+      ]
+    },
+    {
+      "payer_id": "payer_demo_5", "name": "Imran", "persona": "salaried",
+      "sample_payees": ["payee_metro_1", "payee_new_1", "payee_mule_1"],
+      "payments": [
+        [1, "21:10", "payee_grocer_1", 1150], [2, "20:50", "payee_metro_1", 500], [4, "21:25", "payee_grocer_1", 980],
+        [5, "21:05", "payee_pharmacy_1", 640], [7, "20:40", "payee_metro_1", 500], [8, "21:30", "payee_grocer_1", 1320],
+        [10, "21:15", "payee_grocer_1", 875], [12, "20:55", "payee_metro_1", 500], [13, "21:20", "payee_books_1", 420],
+        [15, "21:00", "payee_grocer_1", 1080], [16, "10:30", "payee_landlord_1", 18500], [18, "21:35", "payee_power_1", 2350],
+        [19, "20:45", "payee_metro_1", 500], [21, "21:10", "payee_grocer_1", 940], [22, "21:25", "payee_grocer_1", 1210],
+        [24, "21:05", "payee_pharmacy_1", 385], [26, "20:50", "payee_metro_1", 500], [27, "21:40", "payee_grocer_1", 1040],
+        [29, "21:15", "payee_grocer_1", 890], [31, "21:00", "payee_metro_1", 500], [33, "21:20", "payee_grocer_1", 1175],
+        [35, "20:55", "payee_grocer_1", 1010], [36, "21:30", "payee_pharmacy_1", 560], [38, "21:10", "payee_metro_1", 500],
+        [40, "21:05", "payee_grocer_1", 965], [42, "20:45", "payee_grocer_1", 1290], [44, "21:25", "payee_metro_1", 500],
+        [46, "10:25", "payee_landlord_1", 18500], [48, "21:15", "payee_power_1", 2180], [50, "21:00", "payee_grocer_1", 1120]
+      ]
+    },
+    {
+      "payer_id": "payer_demo_6", "name": "Kavya", "persona": "student",
+      "sample_payees": ["payee_books_1", "payee_new_1", "payee_mule_1"],
+      "payments": [
+        [1, "17:05", "payee_canteen_1", 60], [2, "16:50", "payee_books_1", 180], [3, "17:20", "payee_canteen_1", 75],
+        [5, "17:10", "payee_metro_1", 150], [6, "16:40", "payee_canteen_1", 55], [7, "17:25", "payee_canteen_1", 90],
+        [9, "17:00", "payee_books_1", 220], [10, "17:15", "payee_canteen_1", 65], [11, "16:55", "payee_canteen_1", 80],
+        [13, "17:30", "payee_metro_1", 150], [14, "17:05", "payee_canteen_1", 70], [15, "16:45", "payee_canteen_1", 60],
+        [17, "17:20", "payee_pharmacy_1", 145], [18, "17:10", "payee_canteen_1", 85], [20, "17:00", "payee_books_1", 350],
+        [21, "17:35", "payee_canteen_1", 75], [22, "16:50", "payee_canteen_1", 65], [24, "17:15", "payee_metro_1", 150],
+        [25, "17:05", "payee_canteen_1", 95], [27, "16:55", "payee_canteen_1", 70], [28, "17:25", "payee_canteen_1", 60],
+        [30, "17:10", "payee_books_1", 195], [31, "17:00", "payee_canteen_1", 80], [33, "16:40", "payee_canteen_1", 75],
+        [34, "17:20", "payee_metro_1", 150], [36, "17:05", "payee_canteen_1", 65], [37, "17:30", "payee_canteen_1", 90],
+        [39, "16:50", "payee_canteen_1", 55], [41, "17:15", "payee_books_1", 240], [43, "17:00", "payee_canteen_1", 70]
+      ]
+    }
+  ]
+}

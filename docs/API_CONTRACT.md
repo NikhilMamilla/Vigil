@@ -1,13 +1,13 @@
 # API contract v1.2
 
-JSON over HTTP. No endpoint is implemented yet.
+JSON over HTTP. The endpoints are implemented in `api/`, currently with a STUB scorer (hand-picked weights, not a trained model).
 
 ## Conventions
 - **Sensitive data:** the API never accepts PIN, OTP, card or account numbers. Request bodies with unknown fields are rejected.
 - **Errors:** validation failures return `422` with `{"detail": ...}`.
 - **CORS:** allowed origins come from `VIGIL_ALLOWED_ORIGINS`.
 - **Authentication:** none in v1. This is a demo contract and must not be exposed with real data.
-- **Env vars:** `VIGIL_DB_URL` (default `sqlite:///./vigil.db`), `VIGIL_MODEL_DIR` (model artifact bundle, default `ml/artifacts`), `VIGIL_ALLOWED_ORIGINS`.
+- **Env vars:** `VIGIL_DB_URL` (default `sqlite:///./vigil.db`), `VIGIL_MODEL_DIR` (model artifact bundle, default `ml/artifacts`), `VIGIL_ALLOWED_ORIGINS`, `VIGIL_SCORER` (`ml` or `stub`, default `ml`).
 - **Model artifacts:** the model files and `population.json` live together inside the artifact directory (`VIGIL_MODEL_DIR`, default ml/artifacts); `population.json` is read from there.
 - **Versioning:** this is contract v1.2; paths stay under `/v1`. Breaking changes need a version bump and must be announced to both developers.
 
@@ -133,6 +133,8 @@ Request schema:
 Each `request_id` has one decision, `cancelled` or `continued`. `reported` is independent of the decision: it may arrive before or after it, but only once per `request_id` (a repeat returns `already_recorded`). The app sends `reported` together with `cancelled` when the user reports from a hold or block screen.
 
 **Candidate reports.** There is at most one unconsumed candidate per payer per payee. When 3 distinct payers have each cancelled a `hold` or `block` against the same payee, those 3 candidates are consumed and 1 report is created. Its `reporter_id` is `cand_<payee_id>_<n>`, where `n` counts conversions for that payee starting at 1, and its timestamp is the time of the third cancellation. Consumed candidates are never reused.
+
+A cancelled decision creates a candidate report only if the request has not been reported. If reported arrives after the cancel, the unused candidate for that request is removed. Unused candidates count toward conversion only when all three fall within 30 days of the third cancellation; older candidates are ignored.
 
 | Case | Response |
 |------|----------|
