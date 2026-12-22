@@ -46,3 +46,10 @@ vigil_ml.scorer.Scorer.load(dir).score(features) -> (risk, drivers)
 - A payer with fewer than 5 payments uses the population values in `population.json` inside the artifact directory (VIGIL_MODEL_DIR, default ml/artifacts) (keys `median_amount`, `p90_amount`, `usual_hour`, computed from the training split). A missing file is a hard error. The model files live in the same directory.
 - `rule_hits` holds rule ids and `forced_reasons` holds reason codes, both as defined in `contracts/tiers.json`.
 - `drivers` is a list of `{feature, contribution}` (SHAP). The API maps each feature to a reason code using `contracts/reason_codes.json`, adds the `anomaly_score` contribution to R03, and fills the template in the requested language. Feature names and order are fixed by `contracts/features.json`.
+
+## Integration notes
+
+1. `payment`, `user_state` and `payee_state` are plain dicts. `RuleResult` is a dataclass read by attribute (`result.risk`).
+2. `None` in a `user_state` value means "use population stats". `build_features` must never fail on `None`.
+3. `Scorer.version` is a required string attribute.
+4. `build_features` reads `population.json` lazily from the directory in the `VIGIL_MODEL_DIR` environment variable (default `ml/artifacts`), caches it, and fails loudly if it is missing. The API sets `VIGIL_MODEL_DIR` before loading.
