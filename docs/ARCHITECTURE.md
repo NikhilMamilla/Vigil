@@ -1,6 +1,6 @@
 # Architecture
 
-Contract v1.2. Nothing described here is implemented yet.
+Contract v1.2. `api/` is implemented with a STUB scorer; `ml/` and `web/` are not implemented yet.
 
 ## Parts
 1. **Demo app** (`web/`): a mock UPI payment screen that asks for a score before the PIN step, plus a dashboard.

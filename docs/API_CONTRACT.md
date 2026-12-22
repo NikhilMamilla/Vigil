@@ -1,13 +1,13 @@
 # API contract v1.2
 
-JSON over HTTP. No endpoint is implemented yet.
+JSON over HTTP. The endpoints are implemented in `api/`, currently with a STUB scorer (hand-picked weights, not a trained model).
 
 ## Conventions
 - **Sensitive data:** the API never accepts PIN, OTP, card or account numbers. Request bodies with unknown fields are rejected.
 - **Errors:** validation failures return `422` with `{"detail": ...}`.
 - **CORS:** allowed origins come from `VIGIL_ALLOWED_ORIGINS`.
 - **Authentication:** none in v1. This is a demo contract and must not be exposed with real data.
-- **Env vars:** `VIGIL_DB_URL` (default `sqlite:///./vigil.db`), `VIGIL_MODEL_DIR` (model artifact bundle, default `ml/artifacts`), `VIGIL_ALLOWED_ORIGINS`.
+- **Env vars:** `VIGIL_DB_URL` (default `sqlite:///./vigil.db`), `VIGIL_MODEL_DIR` (model artifact bundle, default `ml/artifacts`), `VIGIL_ALLOWED_ORIGINS`, `VIGIL_SCORER` (`ml` or `stub`, default `ml`).
 - **Model artifacts:** the model files and `population.json` live together inside the artifact directory (`VIGIL_MODEL_DIR`, default ml/artifacts); `population.json` is read from there.
 - **Versioning:** this is contract v1.2; paths stay under `/v1`. Breaking changes need a version bump and must be announced to both developers.
 
