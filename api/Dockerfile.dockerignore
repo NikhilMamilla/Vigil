@@ -1,0 +1,6 @@
+**
+!contracts
+!api/requirements.txt
+!api/app
+!api/seed
+**/__pycache__
