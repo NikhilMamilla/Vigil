@@ -134,6 +134,8 @@ Each `request_id` has one decision, `cancelled` or `continued`. `reported` is in
 
 **Candidate reports.** There is at most one unconsumed candidate per payer per payee. When 3 distinct payers have each cancelled a `hold` or `block` against the same payee, those 3 candidates are consumed and 1 report is created. Its `reporter_id` is `cand_<payee_id>_<n>`, where `n` counts conversions for that payee starting at 1, and its timestamp is the time of the third cancellation. Consumed candidates are never reused.
 
+A cancelled decision creates a candidate report only if the request has not been reported. If reported arrives after the cancel, the unused candidate for that request is removed. Unused candidates count toward conversion only when all three fall within 30 days of the third cancellation; older candidates are ignored.
+
 | Case | Response |
 |------|----------|
 | Recorded | `200` `{"status": "ok"}` |
