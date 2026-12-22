@@ -53,3 +53,7 @@ vigil_ml.scorer.Scorer.load(dir).score(features) -> (risk, drivers)
 2. `None` in a `user_state` value means "use population stats". `build_features` must never fail on `None`.
 3. `Scorer.version` is a required string attribute.
 4. `build_features` reads `population.json` lazily from the directory in the `VIGIL_MODEL_DIR` environment variable (default `ml/artifacts`), caches it, and fails loudly if it is missing. The API sets `VIGIL_MODEL_DIR` before loading.
+
+## Deployment
+
+The API runs as one Docker service on Render (`render.yaml`), and the web app is a static Vite build on Vercel (`web/vercel.json`). The API creates and seeds its database on start when none exists. On the free plan that file is lost on every restart, so data is for demos only. Steps are in [DEPLOY.md](DEPLOY.md).

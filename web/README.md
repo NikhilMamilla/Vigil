@@ -11,7 +11,7 @@ Owner: Nikhil. Vigil demo payment app (React, TypeScript, Vite). It calls the AP
 
 ## Run (Windows, PowerShell)
 
-Needs Node 20.19 or newer and Python 3.11. Run every block from the repository root.
+Needs Node 22 (the tools need at least 20.19) and Python 3.11. Run every block from the repository root.
 
 First time only:
 
@@ -41,6 +41,9 @@ npm run dev
 ```
 
 Open http://localhost:5173. Use that exact address: the API does not allow `127.0.0.1`.
+
+## Deploy
+See [docs/DEPLOY.md](../docs/DEPLOY.md).
 
 ## Test and build
 
