@@ -1,0 +1,19 @@
+# Render Blueprint for the Vigil API. Setup steps: docs/DEPLOY.md
+services:
+  - type: web
+    name: vigil-api
+    runtime: docker
+    plan: free
+    region: singapore # cannot be changed after the service is created
+    branch: main
+    autoDeployTrigger: commit
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /v1/health
+    envVars:
+      - key: VIGIL_SCORER
+        value: stub # STUB scorer until the real model is integrated
+      - key: VIGIL_MODEL_DIR
+        value: ml/artifacts
+      - key: VIGIL_ALLOWED_ORIGINS
+        sync: false # set in the Render dashboard: exact origins, never a wildcard
