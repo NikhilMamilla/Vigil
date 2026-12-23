@@ -52,7 +52,7 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
     taken: set = set()
     users = simulate_users(cfg, rng, taken)
     h_pay, h_payees, h_events, h_band = simulate_honest(cfg, rng, users, taken)
-    s_pay, s_payees, s_events, s_band = simulate_scams(cfg, rng, users, len(h_pay), taken)
+    s_pay, s_payees, s_events, s_band = simulate_scams(cfg, rng, users, h_pay, h_payees, h_events, taken)
 
     pay = pd.concat([h_pay, s_pay], ignore_index=True)
     pay = pay.sort_values(["ts", "payer_idx"], kind="stable", ignore_index=True)
