@@ -32,6 +32,11 @@ def reports_30d(payee_id, ts, events: pd.DataFrame) -> np.ndarray:
     return out
 
 
+def risk_band(static_band, reports_30d) -> np.ndarray:
+    """Band at payment time: static band raised by one at 2 and again at 4 distinct reporters, capped at 3."""
+    return np.minimum(3, static_band + (reports_30d >= 2) + (reports_30d >= 4)).astype(np.int64)
+
+
 def payments_last_hour(payer_idx, ts) -> np.ndarray:
     """Payments by the same payer in [ts - 1h, ts), not counting the payment itself."""
     key = payer_idx.astype(np.int64) * 10**11 + ts
@@ -65,13 +70,11 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
     created = pay["payee_id"].map(payees.set_index("payee_id")["created_ts"]).to_numpy()
     r30 = reports_30d(payee_id, ts, events)
 
-    # Risk band as of payment time: static for honest and non-mule scam payees; mules rise with
-    # age and reports (mock of the DoT FRI: 0 none, 1 medium, 2 high, 3 very high).
+    # Risk band as of payment time (mock of the DoT FRI: 0 none, 1 medium, 2 high, 3 very high).
+    # One rule for every payee, from its static band and its reports at payment time only;
+    # it never reads the scenario or any label.
     static = pd.concat([h_band, s_band])
-    band = pay["payee_id"].map(static).to_numpy()
-    is_mule = (pay["scenario"] == "mule").to_numpy()
-    age_days = (ts - created) / DAY
-    band = np.where(is_mule, np.minimum(3, r30 + age_days // 5), band).astype(np.int64)
+    band = risk_band(pay["payee_id"].map(static).to_numpy(), r30)
     confirmed = (r30 >= 3) | (band == 3)
 
     # True drivers: every reason code whose condition holds on the row (scams only).

@@ -31,7 +31,7 @@ def _prior_reports(rng, users, payee, victim, ts, created, max_reports):
 
 
 def _scenario(cfg, rng, users, taken, n, name):
-    """One scenario's payments, payees, report events and static payee bands (None for mules)."""
+    """One scenario's payments, payees, report events and static payee bands."""
     U = len(users)
     w = users["victim_weight"].to_numpy()
     p = w / w.sum()
@@ -78,9 +78,12 @@ def _scenario(cfg, rng, users, taken, n, name):
     if name == "mule":
         payees = pd.DataFrame({"payee_id": mule_ids, "kind": "mule", "created_ts": mule_created})
         prior = None
-        band = None
+        band = pd.Series(rng.choice(3, size=n_mules, p=[0.6, 0.3, 0.1]), index=mule_ids)
     else:
-        created = ts - (rng.uniform(0.5, 60, n) * DAY).astype(np.int64)
+        # Most scam accounts are new; a share are older or compromised accounts (30 to 400 days).
+        old = rng.random(n) < cfg.scam_old_payee_share
+        age_days = np.where(old, rng.uniform(30, 400, n), rng.uniform(0.5, 60, n))
+        created = ts - (age_days * DAY).astype(np.int64)
         payees = pd.DataFrame({"payee_id": payee, "kind": "person", "created_ts": created})
         prior = _prior_reports(rng, users, payee, v, ts, created, max_reports)
         band = pd.Series(rng.choice(3, size=n, p=[0.6, 0.3, 0.1]), index=payee)
@@ -106,5 +109,5 @@ def simulate_scams(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, n
     payments = pd.concat([p[0] for p in parts], ignore_index=True)
     payees = pd.concat([p[1] for p in parts], ignore_index=True)
     events = pd.concat([p[2] for p in parts], ignore_index=True)
-    band = pd.concat([p[3] for p in parts if p[3] is not None])
+    band = pd.concat([p[3] for p in parts])
     return payments, payees, events, band
