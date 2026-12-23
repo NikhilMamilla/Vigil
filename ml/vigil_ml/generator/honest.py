@@ -102,22 +102,31 @@ def simulate_honest(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, 
 
     used_merchants = np.unique(new_payee[is_merchant].astype(str))
     person_ids = new_payee[~is_merchant]
+    # Person account age at its first payment: most are 30 to 1500 days old, a share are honest
+    # people with new UPI accounts (1 to 30 days), so account age alone does not separate the classes.
+    young = rng.random(n_person) < cfg.honest_young_person_share
+    person_age_days = np.where(young, rng.uniform(1, 30, n_person), rng.uniform(30, 1500, n_person))
+    person_created = ts[ni[~is_merchant]] - (person_age_days * DAY).astype(np.int64)
     payees = pd.concat([
         pd.DataFrame({"payee_id": used_merchants, "kind": "known_merchant",
                       "created_ts": start - rng.uniform(60, 2000, len(used_merchants)).astype(np.int64) * DAY}),
-        pd.DataFrame({"payee_id": person_ids, "kind": "person",
-                      "created_ts": ts[ni[~is_merchant]] - (rng.uniform(30, 1500, n_person) * DAY).astype(np.int64)}),
+        pd.DataFrame({"payee_id": person_ids, "kind": "person", "created_ts": person_created}),
     ], ignore_index=True)
-    band = pd.Series((rng.random(len(payees)) < cfg.honest_risk_band1_rate).astype(np.int64), index=payees["payee_id"].to_numpy())
+    # Static fraud-indicator band: mostly 0, some 1, a few false-positive 2. Honest band 3 is zero by
+    # design so the confirmed-scam block rule never fires on an honest payment through the band.
+    u = rng.random(len(payees))
+    band = pd.Series(np.where(u < cfg.honest_risk_band2_rate, 2,
+                              np.where(u < cfg.honest_risk_band2_rate + cfg.honest_risk_band1_rate, 1, 0)).astype(np.int64),
+                     index=payees["payee_id"].to_numpy())
 
-    # A few honest person payees carry one old report. A person payee is created at least 30 days
-    # before its first payment (which is >= start), so an event from start - 15 days onward is after creation.
+    # A few honest person payees carry one old report, filed after the account was created.
     n_rep = int(round(cfg.honest_reported_payee_share * n_person))
-    rep_payees = rng.choice(person_ids, size=n_rep, replace=False) if n_rep else np.array([], dtype=object)
+    pick = rng.choice(n_person, size=n_rep, replace=False) if n_rep else np.array([], dtype=np.int64)
+    lo = np.maximum(start - 15 * DAY, person_created[pick] + 3600)
     events = pd.DataFrame({
-        "payee_id": rep_payees,
+        "payee_id": person_ids[pick],
         "reporter_id": users["user_id"].to_numpy()[rng.integers(0, len(users), n_rep)],
-        "event_ts": start + rng.integers(-15 * DAY, cfg.days * DAY, n_rep),
+        "event_ts": lo + (rng.random(n_rep) * (cfg.end_epoch - lo)).astype(np.int64),
     })
 
     rq = rng.choice(np.array(REQUEST_TYPES), size=n, p=cfg.honest_request_mix)

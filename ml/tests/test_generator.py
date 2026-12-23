@@ -68,6 +68,22 @@ def test_fraud_rate_near_target(data):
     assert abs(rate / CFG.scam_rate - 1) <= 0.4
 
 
+def test_honest_payments_to_young_payees_exist(pay):
+    honest = pay[pay["label_fraud"] == 0]
+    assert ((honest["ts"] - honest["created"]) < 30 * DAY).mean() > 0.005
+
+
+def test_scam_payments_to_old_payees_exist(pay):
+    scam = pay[pay["label_fraud"] == 1]
+    assert ((scam["ts"] - scam["created"]) > 30 * DAY).mean() > 0.15
+
+
+def test_honest_band_never_3_and_confirmed_rare(pay):
+    honest = pay[pay["label_fraud"] == 0]
+    assert (honest["payee_risk_band"] < 3).all()
+    assert honest["payee_confirmed_scam"].mean() <= 0.0002
+
+
 def test_no_payment_before_payee_created(pay):
     assert (pay["ts"] >= pay["created"]).all()
     scam = pay[pay["label_fraud"] == 1]
