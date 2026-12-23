@@ -22,6 +22,23 @@ python -m vigil_ml.generator.qa --in ml/data/raw --out ml/reports/data_qa.md
 
 Output (gitignored) in `ml/data/raw/`: `payments.parquet`, `users.parquet`, `payees.parquet`, `report_events.parquet`. A fixed seed gives byte-identical files. The QA report ([reports/data_qa.md](reports/data_qa.md)) is committed; its figures are measured on synthetic data.
 
+## Overlap parameters
+
+Fixed values in `vigil_ml/generator/config.py` that keep honest and scam payments from separating trivially:
+
+| Config field | Value | Effect |
+|---|---|---|
+| `compromised_contact_share` | 0.15 | share of scams (taken equally from impersonation and pull_trap) paid to a person the victim had already paid at least twice |
+| `honest_long_call_share` | 0.25 | honest on-call payments with a 20 to 60 minute call (others 1 to 20) |
+| `scam_prior_report_prob` | 0.35 | chance a new non-mule scam payee has earlier reports from other users |
+| `honest_reported_payee_share` | 0.015 | honest person payees with one earlier report |
+| `honest_second_report_share` | 0.15 | of those, share with a second report from a different user (never 3) |
+| `honest_new_payee_large_boost` | 3.0 | large-amount weight multiplier on honest first-time payments |
+| `late_joiner_share` | 0.15 | users who join on a random day between 0 and days - 10 (`join_day` in users.parquet) |
+| `honest_young_person_share` | 0.12 | honest new person payees with a 1 to 30 day old account |
+| `scam_old_payee_share` | 0.30 | impersonation and pull_trap payees with a 30 to 400 day old account |
+| `honest_risk_band2_rate` | 0.003 | honest payees with risk band 2; honest band 3 is never drawn |
+
 ## Columns
 
 `payments.parquet`, one row per payment, sorted by `timestamp`:

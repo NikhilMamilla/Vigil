@@ -98,7 +98,16 @@ def _p(x: float) -> str:
     return "n/a" if np.isnan(x) else f"{x:.2%}"
 
 
-def render(results: dict, sizes: dict, seconds: float) -> str:
+def single_feature_table(feats: pd.DataFrame, y: np.ndarray) -> list[dict]:
+    """Test PR-AUC of each feature alone as the score, using the feature or its negative, whichever is higher."""
+    rows = []
+    for name in FEATURE_NAMES:
+        up, down = pr_auc(y, feats[name].to_numpy()), pr_auc(y, -feats[name].to_numpy())
+        rows.append({"feature": name, "pr_auc": max(up, down), "direction": "feature" if up >= down else "negative"})
+    return sorted(rows, key=lambda r: -r["pr_auc"])
+
+
+def render(results: dict, sizes: dict, seconds: float, extra: dict | None = None) -> str:
     out = ["# Baselines (measured on synthetic data)", "",
            "All figures are measured on synthetic data from `vigil_ml.generator`; they say nothing about real payments.", "",
            "Split by IST calendar day: train days 0-59, validation 60-74, test 75 onward. Baselines are fit or",
@@ -111,6 +120,20 @@ def render(results: dict, sizes: dict, seconds: float) -> str:
         out += ["", "## DATA WARNING", "",
                 f"A baseline reaches PR-AUC {max_ap:.3f} (> 0.95). The generator may be too easy to separate;",
                 "treat model results on this data with suspicion. The data was not tuned to change this."]
+    if extra:
+        logit_test = results["test"]["logistic"][0]["pr_auc"]
+        top = extra["single"][:3]
+        out += ["", "## Summary", "",
+                f"Logistic PR-AUC on test is {logit_test:.3f}, which is {'still above' if logit_test > 0.95 else 'not above'} 0.95. "
+                "The most suspicious single features (highest PR-AUC alone on test) are "
+                + ", ".join(f"`{r['feature']}` ({r['pr_auc']:.3f})" for r in top) + ".",
+                "", "## History-poor slice (fewer than 5 earlier payments)", "",
+                "| split | rows | scams |", "|---|---|---|"]
+        out += [f"| {s} | {n:,} | {k:,} |" for s, (n, k) in extra["history_poor"].items()]
+        out += ["", "## Single-feature PR-AUC, test split", "",
+                "Each feature alone as the score; `negative` means the negated feature scored higher and is shown.", "",
+                "| feature | PR-AUC | direction |", "|---|---|---|"]
+        out += [f"| {r['feature']} | {r['pr_auc']:.3f} | {r['direction']} |" for r in extra["single"]]
     for split, by_model in results.items():
         out += ["", f"## Overall, {split} split", "",
                 "| baseline | PR-AUC | recall at 1% alerts | recall at 0.5% alerts | honest flagged for 80% recall |",
@@ -133,7 +156,7 @@ def render(results: dict, sizes: dict, seconds: float) -> str:
     return "\n".join(out)
 
 
-def run(data: Path) -> tuple[dict, dict]:
+def run(data: Path) -> tuple[dict, dict, dict]:
     p = pd.read_parquet(data / "payments.parquet")
     users = pd.read_parquet(data / "users.parquet", columns=["user_id", "persona"])
     pop = compute_population(p)
@@ -146,11 +169,13 @@ def run(data: Path) -> tuple[dict, dict]:
     logit = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=2000, random_state=SEED))
     logit.fit(feats.loc[train, FEATURE_NAMES].to_numpy(), df.loc[train, "label_fraud"].to_numpy())
 
-    results, sizes = {}, {}
+    results, sizes, poor = {}, {}, {}
     for name in ("valid", "test"):
         m = split == name
         part, f = df[m].reset_index(drop=True), feats[m].reset_index(drop=True)
         sizes[name] = (len(part), int(part["label_fraud"].sum()))
+        hp = part["n_payments"] < 5
+        poor["validation" if name == "valid" else "test"] = (int(hp.sum()), int(part.loc[hp, "label_fraud"].sum()))
         scores = {
             "rules-only": rules_score(f, part["payee_confirmed_scam"].to_numpy()),
             "amount-only": f["amount_ratio_median"].to_numpy(),
@@ -161,7 +186,10 @@ def run(data: Path) -> tuple[dict, dict]:
         }
     sizes = {"train": (int(train.sum()), int(df.loc[train, "label_fraud"].sum())),
              "validation": sizes["valid"], "test": sizes["test"]}
-    return results, sizes
+    test = split == "test"
+    extra = {"history_poor": poor,
+             "single": single_feature_table(feats[test].reset_index(drop=True), df.loc[test, "label_fraud"].to_numpy())}
+    return results, sizes, extra
 
 
 def main(argv=None) -> None:
@@ -170,14 +198,15 @@ def main(argv=None) -> None:
     ap.add_argument("--out", type=Path, default=Path("ml/reports/baselines.md"))
     a = ap.parse_args(argv)
     t0 = time.perf_counter()
-    results, sizes = run(a.data)
+    results, sizes, extra = run(a.data)
     seconds = time.perf_counter() - t0
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text(render(results, sizes, seconds), encoding="utf-8")
+    a.out.write_text(render(results, sizes, seconds, extra), encoding="utf-8")
     print(f"Baselines written to {a.out} (measured on synthetic data)")
     for split, by_model in results.items():
         for name, (o, _) in by_model.items():
             print(f"  {split:10s} {name:12s} PR-AUC {_f(o['pr_auc'])}  recall@1% {_p(o['recall_1pct'])}")
+    print(f"  history-poor rows/scams: {extra['history_poor']}")
     print(f"  elapsed: {seconds:.1f} s, peak memory: {peak_memory_mb():,.0f} MB")
 
 

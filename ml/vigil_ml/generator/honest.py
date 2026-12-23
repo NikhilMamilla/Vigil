@@ -49,13 +49,17 @@ def simulate_users(cfg: Config, rng: np.random.Generator, taken: set) -> pd.Data
     })
     # Typical payment size used to scale scam amounts; parametric, so it never looks at future payments.
     users["usual_median_inr"] = users["daily_median_inr"]
+    # Late joiners start on a random day between 0 and days - 10 and pay nothing before it.
+    late = rng.random(cfg.users) < cfg.late_joiner_share
+    users["join_day"] = np.where(late, rng.integers(0, max(0, cfg.days - 10) + 1, cfg.users), 0)
     return users
 
 
 def simulate_honest(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, taken: set):
     """Returns (payments, payees, report_events, payee_band) for honest activity."""
     start = cfg.start_epoch
-    counts = rng.poisson(users["payments_per_day"].to_numpy() * cfg.days)
+    active_days = cfg.days - users["join_day"].to_numpy()
+    counts = rng.poisson(users["payments_per_day"].to_numpy() * active_days)
     uidx = np.repeat(np.arange(len(users)), counts)
     n = len(uidx)
 
@@ -65,17 +69,11 @@ def simulate_honest(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, 
     hour = rng.normal(col("usual_hour"), col("hour_sd")) % 24
     late = rng.random(n) < col("late_night_rate")
     hour[late] = rng.uniform(0, 5, late.sum())
-    ts = start + rng.integers(0, cfg.days, n) * DAY + (hour * 3600).astype(np.int64)
+    join = col("join_day")
+    day = join + (rng.random(n) * (cfg.days - join)).astype(np.int64)
+    ts = start + day * DAY + (hour * 3600).astype(np.int64)
     order = np.lexsort((ts, uidx))  # uidx is already grouped, so this only sorts time within a user
     ts = ts[order]
-
-    # Amount: pick a component (daily / bill / large), then a lognormal draw.
-    u = rng.random(n)
-    md, mb = col("mix_daily"), col("mix_bill")
-    comp = np.where(u < md, 0, np.where(u < md + mb, 1, 2))
-    med = np.choose(comp, [col("daily_median_inr"), col("bill_median_inr"), col("large_median_inr")])
-    sig = np.choose(comp, [col("daily_sigma"), col("bill_sigma"), col("large_sigma")])
-    amount = np.maximum(1.0, np.round(med * np.exp(rng.normal(0, 1, n) * sig)))
 
     # Payees. Each user acquires payees over time; the j-th acquired payee is that user's ordinal j.
     # A row is "new" with probability honest_new_payee_rate (always for a user's first payment);
@@ -89,6 +87,17 @@ def simulate_honest(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, 
     m = np.minimum(k, col("pool_size"))
     rank = np.clip(np.floor((m + 1.0) ** rng.random(n)), 1, m).astype(np.int64)
     ordinal = np.where(new, k - 1, rank - 1)
+
+    # Amount: pick a component (daily / bill / large), then a lognormal draw. First-time payments
+    # weight the large component by honest_new_payee_large_boost (then renormalise).
+    md, mb, ml = col("mix_daily"), col("mix_bill"), col("mix_large")
+    ml = np.where(new, ml * cfg.honest_new_payee_large_boost, ml)
+    total = md + mb + ml
+    u = rng.random(n) * total
+    comp = np.where(u < md, 0, np.where(u < md + mb, 1, 2))
+    med = np.choose(comp, [col("daily_median_inr"), col("bill_median_inr"), col("large_median_inr")])
+    sig = np.choose(comp, [col("daily_sigma"), col("bill_sigma"), col("large_sigma")])
+    amount = np.maximum(1.0, np.round(med * np.exp(rng.normal(0, 1, n) * sig)))
 
     ni = np.flatnonzero(new)
     is_merchant = rng.random(len(ni)) < col("merchant_share")[ni]
@@ -119,18 +128,25 @@ def simulate_honest(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, 
                               np.where(u < cfg.honest_risk_band2_rate + cfg.honest_risk_band1_rate, 1, 0)).astype(np.int64),
                      index=payees["payee_id"].to_numpy())
 
-    # A few honest person payees carry one old report, filed after the account was created.
+    # Some honest person payees carry one earlier report, filed after the account was created; a share
+    # of those get a second report from a different user. Never more than 2 distinct reporters.
     n_rep = int(round(cfg.honest_reported_payee_share * n_person))
     pick = rng.choice(n_person, size=n_rep, replace=False) if n_rep else np.array([], dtype=np.int64)
-    lo = np.maximum(start - 15 * DAY, person_created[pick] + 3600)
+    second = rng.random(n_rep) < cfg.honest_second_report_share
+    reporter1 = rng.integers(0, len(users), n_rep)
+    reporter2 = (reporter1 + rng.integers(1, len(users), n_rep)) % len(users)
+    rows = np.r_[np.arange(n_rep), np.flatnonzero(second)]
+    lo = np.maximum(start - 15 * DAY, person_created[pick[rows]] + 3600)
     events = pd.DataFrame({
-        "payee_id": person_ids[pick],
-        "reporter_id": users["user_id"].to_numpy()[rng.integers(0, len(users), n_rep)],
-        "event_ts": lo + (rng.random(n_rep) * (cfg.end_epoch - lo)).astype(np.int64),
+        "payee_id": person_ids[pick[rows]],
+        "reporter_id": users["user_id"].to_numpy()[np.r_[reporter1, reporter2[second]]],
+        "event_ts": lo + (rng.random(len(rows)) * (cfg.end_epoch - lo)).astype(np.int64),
     })
 
     rq = rng.choice(np.array(REQUEST_TYPES), size=n, p=cfg.honest_request_mix)
     call = rng.random(n) < col("call_rate")
+    long_call = rng.random(n) < cfg.honest_long_call_share
+    minutes = np.where(long_call, rng.uniform(20, 60, n), rng.uniform(1, 20, n))
     payments = pd.DataFrame({
         "payer_idx": uidx,
         "payee_id": payee_id,
@@ -138,7 +154,7 @@ def simulate_honest(cfg: Config, rng: np.random.Generator, users: pd.DataFrame, 
         "amount_inr": amount,
         "request_type": rq,
         "active_call": call,
-        "call_minutes": np.where(call, np.round(rng.uniform(1, 20, n), 1), 0.0),
+        "call_minutes": np.where(call, np.round(minutes, 1), 0.0),
         "scenario": "honest",
     })
     return payments, payees, events, band

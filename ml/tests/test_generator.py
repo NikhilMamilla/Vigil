@@ -144,3 +144,60 @@ def test_identifier_rules(data):
     assert not ev["reporter_id"].str.startswith("cand_").any()
     # distinct reporters are distinct strings: every reporter id maps to exactly one user
     assert set(ev["reporter_id"]) <= set(data["users"]["user_id"])
+
+
+# ---- M2.1 data hardening ----
+
+def _first_payment(p):
+    return ~p.duplicated(["payer_id", "payee_id"])
+
+
+def test_compromised_contacts_were_paid_twice_before(data, pay):
+    p = pay.assign(first=_first_payment(pay).to_numpy())
+    comp = p[(p["label_fraud"] == 1) & ~p["first"]]
+    assert abs(len(comp) - round(CFG.compromised_contact_share * p["label_fraud"].sum())) <= 1
+    assert set(comp["scenario"]) <= {"impersonation", "pull_trap"}
+    kinds = data["payees"].set_index("payee_id")["kind"]
+    assert (comp["payee_id"].map(kinds) == "person").all()
+    assert comp["payee_id"].is_unique
+    for row in comp.itertuples():
+        earlier = p[(p["payer_id"] == row.payer_id) & (p["payee_id"] == row.payee_id) & (p["ts"] < row.ts)]
+        assert len(earlier) >= 2 and (earlier["label_fraud"] == 0).all()
+
+
+def test_honest_long_call_share(pay):
+    calls = pay[(pay["label_fraud"] == 0) & pay["active_call"]]
+    assert 0.20 <= (calls["call_minutes"] > 20).mean() <= 0.30
+
+
+def test_scam_prior_report_share(pay, events):
+    p = pay.assign(first=_first_payment(pay).to_numpy())
+    rows = p[(p["label_fraud"] == 1) & p["first"] & p["scenario"].isin(["impersonation", "pull_trap"])]
+    first_event = events.groupby("payee_id")["event_ts"].min()
+    share = (rows["payee_id"].map(first_event) < rows["ts"]).mean()
+    assert 0.15 <= share <= 0.55, share  # target 0.35 on a small sample
+
+
+def test_honest_reports_share_and_never_three_reporters(data, events):
+    p = data["payments"]
+    scam_payees = set(p.loc[p["label_fraud"] == 1, "payee_id"])
+    honest_persons = set(p.loc[p["label_fraud"] == 0, "payee_id"]) & set(
+        data["payees"].loc[data["payees"]["kind"] == "person", "payee_id"]) - scam_payees
+    ev = events[events["payee_id"].isin(honest_persons)]
+    assert 0.008 <= ev["payee_id"].nunique() / len(honest_persons) <= 0.025
+    assert ev.groupby("payee_id")["reporter_id"].nunique().max() <= 2
+
+
+def test_first_time_payments_are_larger(pay):
+    honest = pay[pay["label_fraud"] == 0]
+    first = _first_payment(honest)
+    big = honest["amount_inr"] >= 10_000
+    assert big[first].mean() > big[~first].mean()
+
+
+def test_late_joiners_pay_nothing_before_joining(data, pay):
+    users = data["users"].set_index("user_id")
+    assert (users["join_day"] > 0).mean() > 0.05
+    assert users["join_day"].max() <= CFG.days - 10
+    join_ts = CFG.start_epoch + pay["payer_id"].map(users["join_day"]).to_numpy() * DAY
+    assert (pay["ts"] >= join_ts).all()

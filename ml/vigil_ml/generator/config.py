@@ -23,7 +23,11 @@ class Config:
     honest_risk_band1_rate: float = 0.02
     honest_risk_band2_rate: float = 0.003  # fraud-indicator false positives; honest band 3 is never drawn
     honest_young_person_share: float = 0.12  # honest new person payees with a 1 to 30 day old account
-    honest_reported_payee_share: float = 0.004  # person payees carrying one old report
+    honest_reported_payee_share: float = 0.015  # honest person payees carrying one earlier report
+    honest_second_report_share: float = 0.15  # of those, share with a second report from a different user
+    honest_long_call_share: float = 0.25  # honest on-call payments with a 20 to 60 minute call
+    honest_new_payee_large_boost: float = 3.0  # large-amount weight multiplier on first-time payments
+    late_joiner_share: float = 0.15  # users who join on a random day between 0 and days - 10
     n_merchants: int = 4000
 
     # Scams
@@ -31,6 +35,8 @@ class Config:
     mask_rate: float = 0.20  # chance a scam hides one signal
     scam_old_payee_share: float = 0.30  # impersonation/pull_trap payees with a 30 to 400 day old account
     mule_victims_per_mule: int = 5
+    compromised_contact_share: float = 0.15  # scams paid to a contact the victim already paid twice
+    scam_prior_report_prob: float = 0.35  # non-mule scam payee has earlier reports from other users
     repeat_report_rate: float = 0.10  # same reporter files a second report
 
     @property

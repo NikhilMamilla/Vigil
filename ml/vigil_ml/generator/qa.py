@@ -62,6 +62,34 @@ def checks(t: dict[str, pd.DataFrame], target_scam_rate: float = 0.005) -> list[
     ]
 
 
+def hardening(t: dict[str, pd.DataFrame]) -> dict[str, str]:
+    """Measured values for the M2.1 overlap mechanisms."""
+    p, ev, users = t["payments"], t["report_events"], t["users"]
+    ts = epoch(p["timestamp"])
+    first = ~p.duplicated(["payer_id", "payee_id"])
+    scam, honest = p["label_fraud"] == 1, p["label_fraud"] == 0
+    first_event = ev.assign(t=epoch(ev["event_ts"])).groupby("payee_id")["t"].min()
+    non_mule_new = scam & first & p["scenario"].isin(["impersonation", "pull_trap"])
+    prior = pd.Series(ts, index=p.index)[non_mule_new] > p.loc[non_mule_new, "payee_id"].map(first_event)
+    persons = set(t["payees"].loc[t["payees"]["kind"] == "person", "payee_id"])
+    honest_only = (set(p.loc[honest, "payee_id"]) & persons) - set(p.loc[scam, "payee_id"])
+    hev = ev[ev["payee_id"].isin(honest_only)]
+    calls = p[honest & p["active_call"]]
+    big = p["amount_inr"] >= 10_000
+    start = ts.min() - (ts.min() + 19_800) % 86_400  # IST midnight of the first day (day 0)
+    joined = start + p["payer_id"].map(users.set_index("user_id")["join_day"]).to_numpy() * 86_400
+    return {
+        "Compromised-contact scams (scam paid to an existing payee)": f"{(scam & ~first).sum():,} ({(scam & ~first).sum() / scam.sum():.2%} of scams)",
+        "Honest on-call payments with a call over 20 minutes": _pct((calls["call_minutes"] > 20).mean()),
+        "New non-mule scam payees with earlier reports": _pct(prior.mean()),
+        "Honest-only person payees with a report": f"{hev['payee_id'].nunique():,} ({hev['payee_id'].nunique() / len(honest_only):.2%})",
+        "Most distinct reporters on an honest-only payee": str(int(hev.groupby("payee_id")["reporter_id"].nunique().max())),
+        "Honest payments >= 10,000 INR, first-time vs repeat": f"{_pct(big[honest & first].mean())} vs {_pct(big[honest & ~first].mean())}",
+        "Late joiners (join_day > 0)": f"{(users['join_day'] > 0).sum():,} of {len(users):,} users",
+        "Payments before the payer joined": f"{int((ts < joined).sum())}",
+    }
+
+
 def _pct(x: float) -> str:
     return f"{x:.2%}"
 
@@ -130,6 +158,8 @@ def report(t: dict[str, pd.DataFrame]) -> str:
 
     hist = pd.crosstab(p["hour"], p["label"], normalize="columns").map(_pct)
     out += ["## Hour of day (IST) by label, share of each label's payments", "", _table(hist), ""]
+
+    out += ["## Hardening mechanisms", ""] + [f"- {k}: {v}" for k, v in hardening(t).items()] + [""]
 
     age = (epoch(p["timestamp"]) - epoch(p["payee_created_ts"])) / 86_400
     p["payee_age"] = pd.cut(age, [-np.inf, 7, 30, 90, np.inf], right=False,
