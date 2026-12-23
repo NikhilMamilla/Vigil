@@ -2,7 +2,7 @@
 
 Owner: Mukundh. The interface this package must expose is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
-Implemented so far: the synthetic payment-data generator (`vigil_ml.generator`). Features, rules and the scorer are not implemented yet. All data is synthetic.
+Implemented so far: the synthetic payment-data generator (`vigil_ml.generator`), the feature builder (`vigil_ml.features`), the hard rules (`vigil_ml.rules`), population stats (`vigil_ml.population`) and the evaluation harness with baselines (`vigil_ml.eval`). The trained scorer (`vigil_ml.scorer`) is not implemented yet. All data is synthetic.
 
 ## Setup (Windows, Python 3.11)
 
@@ -45,6 +45,18 @@ Output (gitignored) in `ml/data/raw/`: `payments.parquet`, `users.parquet`, `pay
 | `true_drivers` | reason codes that hold on a scam row | **diagnostic: never a model input** |
 
 Point-in-time rule: `payee_reports_30d`, `payee_risk_band` and `payee_confirmed_scam` on a payment use only report events strictly earlier than that payment, counting distinct reporters in the previous 30 days.
+
+## Features, rules and baselines
+
+```
+python -m vigil_ml.population --in ml/data/raw --out ml/artifacts/population.json
+python -m vigil_ml.eval.baselines --data ml/data/raw --out ml/reports/baselines.md
+```
+
+- `features.build_features(payment, user_state, payee_state)` returns the 16 features of `contracts/features.json` for one payment; `features.build_features_frame(payments)` does the same for a whole frame, point-in-time, for training. A parity test keeps the two identical.
+- `rules.apply_rules(features, payee_state, risk)` applies the two rules of `contracts/tiers.json`; rules only raise risk.
+- `population.json` (committed, in `ml/artifacts/`) holds the train-split fallback stats used for payers with fewer than 5 payments. The feature builder reads it from `VIGIL_MODEL_DIR` (default `ml/artifacts`) and fails if it is missing.
+- Split: days 0-59 train, 60-74 validation, 75 onward test, by IST calendar day. [reports/baselines.md](reports/baselines.md) has the baseline metrics, measured on synthetic data.
 
 ## Tests
 
