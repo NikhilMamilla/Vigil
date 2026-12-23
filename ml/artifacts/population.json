@@ -1,10 +1,10 @@
 {
-  "median_amount": 911.0,
-  "p90_amount": 4233.0,
-  "usual_hour": 12.659572561163149,
+  "median_amount": 922.0,
+  "p90_amount": 4342.0,
+  "usual_hour": 12.640037319484952,
   "meta": {
     "source": "synthetic",
     "split": "train (days 0-59)",
-    "rows": 720622
+    "rows": 654829
   }
 }

@@ -72,3 +72,12 @@ def test_evaluate_and_render_smoke(small):
     assert overall["scams"] == int(p["label_fraud"].sum()) and len(rows) >= 9
     md = render({"test": {"amount-only": (overall, rows)}}, {"test": (len(df), overall["scams"])}, 1.0)
     assert md.startswith("# Baselines (measured on synthetic data)")
+
+
+def test_single_feature_table(small):
+    from vigil_ml.eval.baselines import single_feature_table
+
+    p = small["payments"]
+    rows = single_feature_table(build_features_frame(p, population=POP), p["label_fraud"].to_numpy())
+    assert len(rows) == 16 and {r["direction"] for r in rows} <= {"feature", "negative"}
+    assert [r["pr_auc"] for r in rows] == sorted((r["pr_auc"] for r in rows), reverse=True)
