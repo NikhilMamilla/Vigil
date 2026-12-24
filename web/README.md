@@ -7,7 +7,7 @@ Owner: Nikhil. Vigil demo payment app (React, TypeScript, Vite). It calls the AP
 - **PIN step:** a confirmation screen. The app never has a PIN or password field.
 - **Call state:** a switch on the form, because phones restrict apps from reading it.
 - **What Vigil saw:** this panel ("Why?" on narrow screens) shows only what the app sent and what the API returned, including the scorer name from `/v1/health`.
-- **Scores:** the API runs a STUB scorer (hand-picked weights) until the real model is integrated. All data is synthetic.
+- **Scores:** the deployed API runs the model from `ml/`, trained on synthetic data. The local commands below set `VIGIL_SCORER` to `stub`, which runs a STUB scorer (hand-picked weights, not a trained model). All data is synthetic.
 - **Dashboard:** `/dashboard` shows what the API recorded for demo payments. It refreshes only when you press Refresh.
 
 ## Run (Windows, PowerShell)
@@ -60,7 +60,7 @@ npm run build
 - Press **Reset demo data** before each demo. Past choices change later scores, and seeded reports age out.
 
 ## Waking the API
-A free server sleeps when idle. On load, and after Retry, the app waits up to 90 seconds for `GET /v1/health` and shows "Waking the Vigil service". All other calls stop after 6 seconds. While the tab is visible, the app also calls health every 10 minutes so the server does not sleep during a demo.
+A free server sleeps when idle. On load, and after Retry, the app waits up to 240 seconds for `GET /v1/health` and shows "Waking the Vigil service". All other calls stop after 6 seconds. While the tab is visible, the app also calls health every 10 minutes so the server does not sleep during a demo.
 
 ## Design system
 - **Tokens:** all colours and type sizes are variables at the top of `src/styles.css`. Components use the names, never a hex value. The dark theme only changes the colours.

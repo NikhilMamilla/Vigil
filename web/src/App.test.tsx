@@ -178,7 +178,7 @@ describe('neutral wording', () => {
 })
 
 describe('waking the service', () => {
-  const never = (timeout = 90_000) =>
+  const never = (timeout = 240_000) =>
     new Promise<void>((_, reject) => setTimeout(() => reject(unreachable()), timeout))
   const start = () => act(async () => void render(<App />))
   const setVisibility = (state: DocumentVisibilityState) => {
@@ -192,7 +192,7 @@ describe('waking the service', () => {
     mocked.fetchHealth.mockReturnValue(new Promise((resolve) => (wake = resolve)))
     await start()
     expect(heading().textContent).toBe('Waking the Vigil service')
-    expect(screen.getByText('The demo server sleeps when idle. This can take up to a minute.')).toBeTruthy()
+    expect(screen.getByText('The demo server sleeps when idle. This can take a few minutes.')).toBeTruthy()
     expect(document.activeElement).toBe(heading())
     await pass(40_000)
     expect(heading().textContent).toBe(en.wakeTitle)
@@ -220,10 +220,10 @@ describe('waking the service', () => {
   it.each([
     ['never answers', never],
     ['refuses at once', () => Promise.reject(unreachable())],
-  ])('gives up after 90 seconds when the server %s', async (_, health) => {
+  ])('gives up after 240 seconds when the server %s', async (_, health) => {
     mocked.fetchHealth.mockImplementation(health)
     await start()
-    await pass(89_000)
+    await pass(239_000)
     expect(heading().textContent).toBe(en.wakeTitle)
     await pass(1_000)
     expect(heading().textContent).toBe(en.unreachableTitle)
@@ -240,11 +240,11 @@ describe('waking the service', () => {
   it('Retry starts the wake flow again from zero', async () => {
     mocked.fetchHealth.mockImplementation(never)
     await start()
-    await pass(90_000)
+    await pass(240_000)
     await click(en.retry)
     expect(heading().textContent).toBe(en.wakeTitle)
     expect(screen.getByTestId('elapsed').textContent).toBe('0 seconds so far')
-    await pass(89_000)
+    await pass(239_000)
     expect(heading().textContent).toBe(en.wakeTitle)
     await pass(1_000)
     expect(heading().textContent).toBe(en.unreachableTitle)
@@ -304,7 +304,7 @@ describe('waking the service', () => {
     setVisibility('visible')
     mocked.fetchHealth.mockImplementation(never)
     await start()
-    await pass(90_000)
+    await pass(240_000)
     mocked.fetchHealth.mockClear()
     await pass(30 * 60_000)
     expect(mocked.fetchHealth).not.toHaveBeenCalled()
