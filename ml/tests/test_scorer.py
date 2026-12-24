@@ -1,5 +1,6 @@
 import json
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -7,11 +8,16 @@ import pytest
 
 from vigil_ml.contracts import CONTRACTS_DIR, FEATURE_NAMES
 from vigil_ml.eval.metrics import recall_at_fpr
+from vigil_ml.eval.model_report import demo_inputs
 from vigil_ml.eval.split import model_split_labels
+from vigil_ml.features import build_features
 from vigil_ml.generator.build import generate
 from vigil_ml.generator.config import Config
 from vigil_ml.scorer import ARTIFACTS, MODEL_INPUTS, Scorer, calibrate
-from vigil_ml.train import prepare_frames, train
+from vigil_ml.train import MONOTONE, prepare_frames, train
+
+COMMITTED = Path(__file__).resolve().parents[1] / "artifacts"
+AMOUNTS = np.geomspace(500, 100_000, 60)
 
 GRID = [(3, 0.1, 1)]
 
@@ -61,8 +67,8 @@ def test_missing_artifact_raises_naming_file(model_dir, tmp_path, name):
 def test_feature_order_matches_contract(model_dir):
     contract = [f["name"] for f in json.loads((CONTRACTS_DIR / "features.json").read_text(encoding="utf-8"))["features"]]
     meta = json.loads((model_dir / "meta.json").read_text(encoding="utf-8"))
-    assert MODEL_INPUTS[:16] == FEATURE_NAMES == contract == meta["features"]
-    assert meta["model_inputs"] == contract + ["anomaly_score"]
+    assert MODEL_INPUTS == FEATURE_NAMES == contract == meta["features"]
+    assert meta["model_inputs"] == contract  # no internal extra features since v2
 
 
 def test_wrong_feature_order_in_meta_is_rejected(model_dir, tmp_path):
@@ -97,3 +103,31 @@ def test_recall_at_fpr():
     s = np.array([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], dtype=float)
     assert recall_at_fpr(y, s, 0.0) == pytest.approx(1 / 3)  # stop before the first honest payment
     assert recall_at_fpr(y, s, 0.125) == pytest.approx(2 / 3)  # one of 8 honest flagged
+
+
+def test_no_isolation_forest_artifact():
+    assert "isolation_forest.joblib" not in ARTIFACTS
+    assert not (COMMITTED / "isolation_forest.joblib").exists()
+
+
+def test_monotone_constraints_cover_every_feature():
+    assert set(MONOTONE) == set(FEATURE_NAMES)
+    assert MONOTONE["payee_age_days"] == -1 and MONOTONE["req_qr"] == MONOTONE["payments_last_hour"] == 0
+    assert MONOTONE["log_amount"] == MONOTONE["active_call"] == MONOTONE["req_pull"] == 1
+
+
+def _risk_by_amount(scorer, payment, user, payee):
+    return [scorer.score(build_features({**payment, "amount_inr": float(a)}, user, payee))[0] for a in AMOUNTS]
+
+
+@pytest.mark.parametrize("which", ["committed", "freshly trained"])
+def test_risk_never_falls_as_amount_rises_for_demo_payers(model_dir, which):
+    """Each demo payer, new payee on a call and usual payee: risk is non-decreasing from 500 to 100,000."""
+    scorer = Scorer.load(str(COMMITTED if which == "committed" else model_dir))
+    cases = [("new payee on a call", "payee_new_1", 1, "pay", 15), ("usual payee", None, None, "pay", 0)]
+    inputs = demo_inputs(cases)
+    assert len({payer for payer, *_ in inputs}) == 6
+    for payer, case, payment, user, payee in inputs:
+        risks = _risk_by_amount(scorer, payment, user, payee)
+        # 1e-6: XGBoost sums contributions in float32, so equal margins can differ by a few 1e-7.
+        assert all(b >= a - 1e-6 for a, b in zip(risks, risks[1:])), (payer, case, risks)
