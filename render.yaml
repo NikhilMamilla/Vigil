@@ -12,7 +12,7 @@ services:
     healthCheckPath: /v1/health
     envVars:
       - key: VIGIL_SCORER
-        value: stub # STUB scorer until the real model is integrated
+        value: ml # the trained model; "stub" runs the STUB scorer instead
       - key: VIGIL_MODEL_DIR
         value: ml/artifacts
       - key: VIGIL_ALLOWED_ORIGINS

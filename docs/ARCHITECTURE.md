@@ -1,6 +1,6 @@
 # Architecture
 
-Contract v1.3. `api/` currently runs with a STUB scorer, `web/` has the demo payment app and dashboard, and `ml/` has the trained model and scorer (measured on synthetic data), not yet served by the API.
+Contract v1.3. `api/` serves the trained model from `ml/` (measured on synthetic data), and `web/` has the demo payment app and dashboard. A STUB scorer remains in `api/` for development without the model.
 
 ## Parts
 1. **Demo app** (`web/`): a mock UPI payment screen that asks for a score before the PIN step, plus a dashboard.
@@ -56,4 +56,4 @@ vigil_ml.scorer.Scorer.load(dir).score(features) -> (risk, drivers)
 
 ## Deployment
 
-The API runs as one Docker service on Render (`render.yaml`), and the web app is a static Vite build on Vercel (`web/vercel.json`). The API creates and seeds its database on start when none exists. On the free plan that file is lost on every restart, so data is for demos only. Steps are in [DEPLOY.md](DEPLOY.md).
+The API runs as one Docker service on Render (`render.yaml`), with `ml/vigil_ml`, `ml/artifacts` and `contracts/` in the image, and the web app is a static Vite build on Vercel (`web/vercel.json`). The API creates and seeds its database on start when none exists. On the free plan that file is lost on every restart, so data is for demos only. Steps are in [DEPLOY.md](DEPLOY.md).

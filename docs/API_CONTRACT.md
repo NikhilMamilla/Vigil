@@ -1,6 +1,6 @@
 # API contract v1.3
 
-JSON over HTTP. The endpoints are implemented in `api/`, currently with a STUB scorer (hand-picked weights, not a trained model).
+JSON over HTTP. The endpoints are implemented in `api/`, with the scorer from `ml/` (a model trained on synthetic data).
 
 ## Conventions
 - **Sensitive data:** the API never accepts PIN, OTP, card or account numbers. Request bodies with unknown fields are rejected.
@@ -14,7 +14,7 @@ JSON over HTTP. The endpoints are implemented in `api/`, currently with a STUB s
 ## GET /v1/health
 
 ```json
-{"status": "ok", "model_version": "2026.01.0", "scorer": "stub"}
+{"status": "ok", "model_version": "xgb-44587f1a0c", "scorer": "ml"}
 ```
 
 `scorer` is an additive field: `ml` or `stub` (STUB: a placeholder scorer, not a trained model).
