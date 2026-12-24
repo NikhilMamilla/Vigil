@@ -63,13 +63,16 @@ def build_features(payment: dict, user_state: dict, payee_state: dict) -> dict:
 
 
 def apply_rules(features: dict, payee_state: dict, risk: float) -> RuleResult:
-    """STUB rules mirroring the two rules in contracts/tiers.json."""
+    """STUB rules mirroring the rules in contracts/tiers.json."""
     fired = {
         "R_BLOCK_CONFIRMED_SCAM": payee_state["confirmed_scam"],
         "R_FLOOR_PULL_NEW_HIGH": bool(
             (features["req_pull"] or features["req_link"])
             and features["is_first_payment_to_payee"]
             and features["amount_over_10k"]
+        ),
+        "R_FLOOR_CALL_NEW_HIGH": bool(
+            features["active_call"] and features["is_first_payment_to_payee"] and features["amount_over_10k"]
         ),
     }
     hit = [r for r in TIERS["rules"] if fired[r["id"]]]

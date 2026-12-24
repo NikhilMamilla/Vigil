@@ -1,5 +1,5 @@
 {
-  "version": "1.2",
+  "version": "1.3",
   "nudge_min": 0.30,
   "hold_min": 0.60,
   "hold_seconds": 60,
@@ -20,6 +20,13 @@
       "tier_floor": "hold",
       "risk_floor": 0.60,
       "forced_reasons": ["R02", "R09", "R01", "R10"]
+    },
+    {
+      "id": "R_FLOOR_CALL_NEW_HIGH",
+      "when": "active_call and is_first_payment_to_payee and amount_over_10k",
+      "tier_floor": "hold",
+      "risk_floor": 0.60,
+      "forced_reasons": ["R05", "R01", "R10"]
     }
   ],
   "reason_order": "Forced reasons first (in rule order), then SHAP-driven codes. Every code must pass its show_if. De-duplicate, then cap at max_reasons for the tier."

@@ -1,4 +1,4 @@
-# API contract v1.2
+# API contract v1.3
 
 JSON over HTTP. The endpoints are implemented in `api/`, currently with a STUB scorer (hand-picked weights, not a trained model).
 
@@ -9,7 +9,7 @@ JSON over HTTP. The endpoints are implemented in `api/`, currently with a STUB s
 - **Authentication:** none in v1. This is a demo contract and must not be exposed with real data.
 - **Env vars:** `VIGIL_DB_URL` (default `sqlite:///./vigil.db`), `VIGIL_MODEL_DIR` (model artifact bundle, default `ml/artifacts`), `VIGIL_ALLOWED_ORIGINS`, `VIGIL_SCORER` (`ml` or `stub`, default `ml`).
 - **Model artifacts:** the model files and `population.json` live together inside the artifact directory (`VIGIL_MODEL_DIR`, default ml/artifacts); `population.json` is read from there.
-- **Versioning:** this is contract v1.2; paths stay under `/v1`. Breaking changes need a version bump and must be announced to both developers.
+- **Versioning:** this is contract v1.3; paths stay under `/v1`. Breaking changes need a version bump and must be announced to both developers.
 
 ## GET /v1/health
 
@@ -72,6 +72,14 @@ Response schema:
 ```
 
 `text` is in the requested language, falling back to English when a translation is missing or empty. Tier thresholds, rules and reason limits are in `contracts/tiers.json`.
+
+Rules, in order. Each can only raise the risk and the tier:
+
+| Rule | When | Tier floor | Risk floor | Forced reasons |
+|------|------|------------|------------|----------------|
+| `R_BLOCK_CONFIRMED_SCAM` | the payee is a confirmed scam | block | 0.90 | R04, R08 |
+| `R_FLOOR_PULL_NEW_HIGH` | pull or link request, first payment to the payee, INR 10,000 or more | hold | 0.60 | R02, R09, R01, R10 |
+| `R_FLOOR_CALL_NEW_HIGH` (new in v1.3) | active call, first payment to the payee, INR 10,000 or more | hold | 0.60 | R05, R01, R10 |
 
 Example request:
 

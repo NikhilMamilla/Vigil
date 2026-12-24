@@ -1,4 +1,4 @@
-"""Request and response models for contract v1.2."""
+"""Request and response models for contract v1.3."""
 
 from typing import Literal
 from uuid import UUID
