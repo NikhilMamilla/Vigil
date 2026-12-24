@@ -1,0 +1,81 @@
+{
+  "version": "xgb-44587f1a0c",
+  "source": "synthetic",
+  "features": [
+    "payee_age_days",
+    "is_first_payment_to_payee",
+    "req_pull",
+    "req_link",
+    "req_qr",
+    "payee_reports_30d",
+    "payee_risk_band",
+    "log_amount",
+    "amount_ratio_median",
+    "amount_ratio_p90",
+    "amount_over_10k",
+    "hour_deviation",
+    "payments_last_hour",
+    "active_call",
+    "call_minutes",
+    "high_value_new_payee"
+  ],
+  "model_inputs": [
+    "payee_age_days",
+    "is_first_payment_to_payee",
+    "req_pull",
+    "req_link",
+    "req_qr",
+    "payee_reports_30d",
+    "payee_risk_band",
+    "log_amount",
+    "amount_ratio_median",
+    "amount_ratio_p90",
+    "amount_over_10k",
+    "hour_deviation",
+    "payments_last_hour",
+    "active_call",
+    "call_minutes",
+    "high_value_new_payee",
+    "anomaly_score"
+  ],
+  "anomaly_inputs": [
+    "log_amount",
+    "amount_ratio_median",
+    "hour_deviation",
+    "payments_last_hour"
+  ],
+  "libraries": {
+    "numpy": "2.4.6",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.2.0"
+  },
+  "splits": "IST day: train 0-59, early_stop 60-66, calibration 67-74, test 75+",
+  "train_rows": 654829,
+  "train_scams": 2878,
+  "chosen": {
+    "max_depth": 3,
+    "learning_rate": 0.05,
+    "min_child_weight": 1,
+    "rounds": 926,
+    "pr_auc": 0.9247015518603284
+  },
+  "calibration": {
+    "method": "sigmoid",
+    "brier_2fold": {
+      "isotonic": 0.0011114475231541543,
+      "sigmoid": 0.0010963458917103708
+    }
+  },
+  "metrics": {
+    "source": "synthetic",
+    "test_rows": 179799,
+    "test_scams": 1275,
+    "test_base_rate": 0.007091251897952714,
+    "test_pr_auc": 0.9141973387455772,
+    "test_pr_auc_model_plus_rules": 0.9098692290850883,
+    "test_recall_at_1pct_alerts": 0.9145098039215687,
+    "test_brier_calibrated": 0.00158107269089669,
+    "test_honest_hold_or_block": 0.00043691604490152583,
+    "reason_check": 1.0
+  }
+}
