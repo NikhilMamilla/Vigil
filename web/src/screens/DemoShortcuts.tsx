@@ -1,4 +1,5 @@
 import type { Persona } from '../api'
+import { Icon } from '../Icons'
 import { useT } from '../i18n'
 import { shortcutForm, SHORTCUTS, type Form } from '../payment'
 
@@ -14,27 +15,33 @@ export function DemoShortcuts({ persona, busy, onFill, onReset }: Props) {
   const t = useT()
   return (
     <details>
-      <summary>{t('shortcutsTitle')}</summary>
+      <summary>
+        {t('shortcutsTitle')}
+        <Icon name="chevron-down" size={20} />
+      </summary>
       <p>{t('shortcutsHelp')}</p>
+      <ol className="ruled contents">
+        {SHORTCUTS.map((s) => (
+          <li key={s}>
+            <button disabled={busy} onClick={() => onFill(shortcutForm(s, persona))}>
+              {t(`shortcut_${s}`)}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button disabled={busy} onClick={onReset}>
+        {t('resetDemo')}
+      </button>
+      {busy && <p className="help">{t('busyNote')}</p>}
       <h2>{t('shortcutsKinds')}</h2>
-      <ul className="plain" data-testid="payee-kinds">
+      <ul className="ruled kinds" data-testid="payee-kinds">
         {persona.payees.map((p) => (
-          <li className="row" key={p.payee_id}>
+          <li key={p.payee_id}>
             <span>{p.label}</span>
-            <span className="tag">{p.kind}</span>
+            <span className="mono-label">{p.kind}</span>
           </li>
         ))}
       </ul>
-      <div className="stack shortcuts">
-        {SHORTCUTS.map((s) => (
-          <button key={s} disabled={busy} onClick={() => onFill(shortcutForm(s, persona))}>
-            {t(`shortcut_${s}`)}
-          </button>
-        ))}
-        <button disabled={busy} onClick={onReset}>
-          {t('resetDemo')}
-        </button>
-      </div>
     </details>
   )
 }

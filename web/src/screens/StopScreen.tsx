@@ -1,27 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ScoreResponse } from '../api'
 import { useT } from '../i18n'
+import { Icon } from '../Icons'
 import { Heading } from './Heading'
 
 interface StopProps {
   result: ScoreResponse
-  summary: string
+  path: ReactNode
   busy: boolean
   onCancel: () => void
   onReport: () => void
 }
 
-function Reasons({ reasons }: Pick<ScoreResponse, 'reasons'>) {
+/** With keyFirst, the top reason is the key box of the screen. */
+function Reasons({ reasons, keyFirst = false }: Pick<ScoreResponse, 'reasons'> & { keyFirst?: boolean }) {
   const t = useT()
   if (!reasons.length) return null
   return (
     <section>
       <h2>{t('reasonsTitle')}</h2>
-      <ul className="reasons plain">
+      <ol className={keyFirst ? 'ruled reasons key-first' : 'ruled reasons'}>
         {reasons.slice(0, 3).map((r) => (
           <li key={r.code}>{r.text}</li>
         ))}
-      </ul>
+      </ol>
     </section>
   )
 }
@@ -41,19 +43,32 @@ function useCountdown(seconds: number): number {
   return left
 }
 
-export function HoldScreen({ result, summary, busy, onCancel, onReport, onContinue }: StopProps & { onContinue: () => void }) {
+export function HoldScreen({ result, path, busy, onCancel, onReport, onContinue }: StopProps & { onContinue: () => void }) {
   const t = useT()
   const left = useCountdown(result.hold_seconds)
   const spoken = Math.ceil(left / 10) * 10 // changes only every 10 seconds
   return (
     <>
-      <p className="tier">{t('tier_hold')}</p>
-      <Heading>{t('holdTitle')}</Heading>
-      <p>{summary}</p>
-      <Reasons reasons={result.reasons} />
-      <p className="countdown" aria-hidden="true" data-testid="countdown">
-        {left > 0 ? t('secondsLeft', { n: left }) : t('waitOver')}
-      </p>
+      <div className="decision hold">
+        <Icon name="clock" size={20} />
+        <Heading>{t('holdTitle')}</Heading>
+        <p>{t('holdText')}</p>
+      </div>
+      {path}
+      <Reasons reasons={result.reasons} keyFirst />
+      <div className="countdown" aria-hidden="true">
+        <p data-testid="countdown">
+          {left > 0
+            ? t('secondsLeft', { n: left })
+                .split(/(\d+)/)
+                .map((part, i) => (i % 2 ? <span key={i} className="big-number">{part}</span> : part))
+            : t('waitOver')}
+        </p>
+        <span
+          className="countdown-line"
+          style={{ '--left': result.hold_seconds ? left / result.hold_seconds : 0 } as CSSProperties}
+        />
+      </div>
       <p className="visually-hidden" aria-live="polite" data-testid="countdown-spoken">
         {left > 0 ? t('secondsLeft', { n: spoken }) : t('waitOver')}
       </p>
@@ -64,24 +79,32 @@ export function HoldScreen({ result, summary, busy, onCancel, onReport, onContin
         <button disabled={busy} onClick={onReport}>
           {t('reportPayee')}
         </button>
-        <button disabled={busy || left > 0} onClick={onContinue}>
+        <button disabled={busy || left > 0} onClick={onContinue} aria-describedby="continue-why">
           {t('continueAnyway')}
         </button>
+        {(busy || left > 0) && (
+          <p id="continue-why" className="help">
+            {busy ? t('busyNote') : t('availableIn', { n: left })}
+          </p>
+        )}
       </div>
     </>
   )
 }
 
 /** There is deliberately no way to proceed from here. */
-export function BlockScreen({ result, summary, busy, onCancel, onReport }: StopProps) {
+export function BlockScreen({ result, path, busy, onCancel, onReport }: StopProps) {
   const t = useT()
   return (
     <>
-      <p className="tier">{t('tier_block')}</p>
-      <Heading>{t('blockTitle')}</Heading>
-      <p>{summary}</p>
+      <div className="decision block">
+        <Icon name="octagon-alert" size={20} />
+        <Heading>{t('blockTitle')}</Heading>
+        <p>{t('blockText')}</p>
+      </div>
+      {path}
       <Reasons reasons={result.reasons} />
-      <p className="advice">{t('callBank')}</p>
+      <p className="key-box reason">{t('callBank')}</p>
       <div className="stack">
         <button className="primary" disabled={busy} onClick={onCancel}>
           {t('cancelPayment')}
@@ -89,6 +112,7 @@ export function BlockScreen({ result, summary, busy, onCancel, onReport }: StopP
         <button disabled={busy} onClick={onReport}>
           {t('reportPayee')}
         </button>
+        {busy && <p className="help">{t('busyNote')}</p>}
       </div>
     </>
   )

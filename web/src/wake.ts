@@ -4,8 +4,11 @@ import { ApiError, fetchHealth, WAKE_TIMEOUT_MS } from './api'
 const RETRY_DELAY_MS = 3000
 const KEEP_ALIVE_MS = 10 * 60_000
 
-/** Waits for a sleeping API. A quick failure is tried again until the 90 seconds are used up. */
-export async function wakeService(): Promise<void> {
+/**
+ * Waits for a sleeping API. A quick failure is tried again until the 90 seconds are used up.
+ * Returns the scorer name, if the service reports it.
+ */
+export async function wakeService(): Promise<string | void> {
   const deadline = Date.now() + WAKE_TIMEOUT_MS
   for (;;) {
     try {

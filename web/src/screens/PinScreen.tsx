@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useT } from '../i18n'
 import { Heading } from './Heading'
 
 interface Props {
+  path: ReactNode
   summary: string
   /** The nudge reason. Confirm stays disabled until the person chooses Continue. */
   nudge?: string
@@ -12,7 +13,7 @@ interface Props {
 }
 
 /** A simulated PIN step. It must never contain an input for a PIN or password. */
-export function PinScreen({ summary, nudge, busy, onConfirm, onCancel }: Props) {
+export function PinScreen({ path, summary, nudge, busy, onConfirm, onCancel }: Props) {
   const t = useT()
   const [waiting, setWaiting] = useState(nudge !== undefined)
   const banner = useRef<HTMLElement>(null)
@@ -20,14 +21,15 @@ export function PinScreen({ summary, nudge, busy, onConfirm, onCancel }: Props) 
   useEffect(() => banner.current?.focus(), [])
   return (
     <>
+      {path}
       {nudge !== undefined && (
-        <section className="banner" ref={banner} tabIndex={-1} aria-label={t('tier_nudge')}>
-          <p>
-            <strong>{nudge}</strong>
-          </p>
+        <section className="nudge" ref={banner} tabIndex={-1} aria-label={t('tier_nudge')}>
+          <p className="key-box reason">{nudge}</p>
           {waiting && (
-            <div className="row">
-              <button onClick={() => setWaiting(false)}>{t('continue')}</button>
+            <div className="pair">
+              <button className="primary" onClick={() => setWaiting(false)}>
+                {t('continue')}
+              </button>
               <button disabled={busy} onClick={onCancel}>
                 {t('cancelPayment')}
               </button>
@@ -36,12 +38,22 @@ export function PinScreen({ summary, nudge, busy, onConfirm, onCancel }: Props) 
         </section>
       )}
       <Heading focus={nudge === undefined}>{t('pinTitle')}</Heading>
-      <p className="amount">{summary}</p>
+      <p className="key-figure">{summary}</p>
       <p>{t('pinNote')}</p>
       <div className="stack">
-        <button className="primary" disabled={busy || waiting} onClick={onConfirm}>
+        <button
+          className={waiting ? undefined : 'primary'}
+          disabled={busy || waiting}
+          onClick={onConfirm}
+          aria-describedby="confirm-why"
+        >
           {t('confirmPayment')}
         </button>
+        {(waiting || busy) && (
+          <p id="confirm-why" className="help">
+            {t(waiting ? 'confirmWhy' : 'busyNote')}
+          </p>
+        )}
         {!waiting && (
           <button disabled={busy} onClick={onCancel}>
             {t('cancelPayment')}

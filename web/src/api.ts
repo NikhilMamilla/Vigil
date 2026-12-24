@@ -113,9 +113,9 @@ async function call<T>(
   }
 }
 
-export const fetchHealth = async (timeout = WAKE_TIMEOUT_MS): Promise<void> => {
-  await call<{ status: string }>('/v1/health', undefined, { timeout })
-}
+/** Returns the scorer name. The contract makes it an optional field, so it can be missing. */
+export const fetchHealth = async (timeout = WAKE_TIMEOUT_MS): Promise<string | void> =>
+  (await call<{ status: string; scorer?: string }>('/v1/health', undefined, { timeout })).scorer
 
 export const fetchPersonas = async () =>
   (await call<{ personas: Persona[] }>('/v1/demo/personas')).personas

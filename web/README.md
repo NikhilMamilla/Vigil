@@ -6,6 +6,7 @@ Owner: Nikhil. Vigil demo payment app (React, TypeScript, Vite). It calls the AP
 - **Payments:** no bank or UPI integration. No money moves.
 - **PIN step:** a confirmation screen. The app never has a PIN or password field.
 - **Call state:** a switch on the form, because phones restrict apps from reading it.
+- **What Vigil saw:** this panel ("Why?" on narrow screens) shows only what the app sent and what the API returned, including the scorer name from `/v1/health`.
 - **Scores:** the API runs a STUB scorer (hand-picked weights) until the real model is integrated. All data is synthetic.
 - **Dashboard:** `/dashboard` shows what the API recorded for demo payments. It refreshes only when you press Refresh.
 
@@ -60,6 +61,13 @@ npm run build
 
 ## Waking the API
 A free server sleeps when idle. On load, and after Retry, the app waits up to 90 seconds for `GET /v1/health` and shows "Waking the Vigil service". All other calls stop after 6 seconds. While the tab is visible, the app also calls health every 10 minutes so the server does not sleep during a demo.
+
+## Design system
+- **Tokens:** all colours and type sizes are variables at the top of `src/styles.css`. Components use the names, never a hex value. The dark theme only changes the colours.
+- **Orange** marks the logo dot, the active tab and at most one key box per screen. It never means a warning.
+- **States** always have an icon and a word. `src/MoneyPath.tsx` draws the payment as a line from the payer to the payee.
+- **Fonts** are self-hosted (`src/fonts.ts`), so the app works offline. Their licences ship in `public/font-licenses.txt`. The icon licence is in `src/Icons.tsx`.
+- The Light/Dark choice is kept in the browser's `localStorage`.
 
 ## Languages
 Strings are in `src/i18n`. English and Hindi are complete. Telugu is empty and falls back to English. A fluent reader must review Hindi and Telugu before the demo. Reasons come from the API, which has only English templates so far.

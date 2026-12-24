@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import * as api from './api'
 import { LangContext, LANGUAGES, STRINGS, translate, type Key } from './i18n'
 import { emptyForm, istTimestamp, parseAmount, parseMinutes, rupees, screenForTier, type Form } from './payment'
+import { Icon } from './Icons'
+import { MoneyPath, type PathState } from './MoneyPath'
 import { DashboardScreen } from './screens/DashboardScreen'
 import { DoneScreen, UnreachableScreen, type Ending } from './screens/MessageScreen'
 import { PayScreen } from './screens/PayScreen'
@@ -9,6 +11,8 @@ import { PersonaScreen } from './screens/PersonaScreen'
 import { PinScreen } from './screens/PinScreen'
 import { BlockScreen, HoldScreen } from './screens/StopScreen'
 import { WakeScreen } from './screens/WakeScreen'
+import { useTheme } from './theme'
+import { SawPanel, useWide, WhyDisclosure, type Seen } from './VigilSaw'
 import { useKeepAlive, wakeService } from './wake'
 
 type Step =
@@ -17,10 +21,15 @@ type Step =
   | { at: 'result'; result: api.ScoreResponse; heldFor: boolean }
   | { at: 'done'; ending: Ending }
 
+/** An unknown tier is shown as a hold, like its screen. */
+const pathState = (tier: api.Tier): PathState => (['allow', 'nudge', 'block'].includes(tier) ? tier : 'hold')
+
 const ENDING_FOR: Partial<Record<api.FeedbackResult, Ending>> = { not_found: 'expired', conflict: 'conflict' }
 
 export function App() {
   const [lang, setLang] = useState<api.Lang>('en')
+  const { theme, toggle } = useTheme()
+  const t = (key: Key) => translate(lang, key)
   const isDashboard = window.location.pathname.replace(/\/+$/, '') === '/dashboard'
 
   useEffect(() => {
@@ -30,21 +39,45 @@ export function App() {
 
   return (
     <LangContext.Provider value={lang}>
+      <p className="strip">{t('demoNote')}</p>
       <header>
-        <span className="label">{translate(lang, 'appName')}</span>
-        <label>
-          {translate(lang, 'language')}{' '}
-          <select value={lang} onChange={(e) => setLang(e.target.value as api.Lang)}>
+        <div className="brand">
+          <span className="logo">
+            {t('appName')}
+            <span className="dot">.</span>
+          </span>
+          <span className="word" lang="sa">
+            सतर्क
+          </span>
+        </div>
+        <div className="tools">
+          <select aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value as api.Lang)}>
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code} lang={l.code}>
                 {l.name}
               </option>
             ))}
           </select>
-        </label>
+          <button className="square" aria-label={t(theme === 'light' ? 'themeDark' : 'themeLight')} onClick={toggle}>
+            <Icon name={theme === 'light' ? 'moon' : 'sun'} size={20} />
+          </button>
+        </div>
+        <nav aria-label={t('navLabel')}>
+          <a href="/" aria-current={isDashboard ? undefined : 'page'}>
+            {t('navPay')}
+          </a>
+          <a href="/dashboard" aria-current={isDashboard ? 'page' : undefined}>
+            {t('dashTitle')}
+          </a>
+        </nav>
       </header>
-      <main>{isDashboard ? <DashboardScreen /> : <PaymentFlow lang={lang} />}</main>
-      <footer>{translate(lang, 'demoNote')}</footer>
+      {isDashboard ? (
+        <main>
+          <DashboardScreen />
+        </main>
+      ) : (
+        <PaymentFlow lang={lang} />
+      )}
     </LangContext.Provider>
   )
 }
@@ -58,6 +91,9 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
   const [busy, setBusy] = useState(false)
   const [waking, setWaking] = useState(true)
   const [notice, setNotice] = useState<Key | null>(null)
+  const [seen, setSeen] = useState<Seen | null>(null)
+  const [scorer, setScorer] = useState<string>()
+  const wide = useWide()
   const [retry, setRetry] = useState<(() => void) | null>(null)
 
   useKeepAlive(!waking && !retry)
@@ -72,7 +108,7 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
     setRetry(null)
     setWaking(wakeFirst)
     try {
-      if (wakeFirst) await wakeService()
+      if (wakeFirst) setScorer((await wakeService()) ?? undefined)
       await action()
     } catch (error) {
       if (error instanceof api.ApiError && error.kind === 'rejected') {
@@ -92,11 +128,12 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
   function choose(next: api.Persona) {
     setPersona(next)
     setForm(emptyForm(next))
+    setSeen(null)
     setStep({ at: 'pay' })
   }
 
   async function pay() {
-    const result = await api.scorePayment({
+    const request: api.ScoreRequest = {
       payer_id: persona!.payer_id,
       payee_id: form!.payeeId,
       amount_inr: parseAmount(form!.amount)!,
@@ -105,7 +142,9 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
       active_call: form!.onCall,
       call_minutes: form!.onCall ? parseMinutes(form!.callMinutes)! : 0,
       lang,
-    })
+    }
+    const result = await api.scorePayment(request)
+    setSeen({ request, result })
     setStep({ at: 'result', result, heldFor: false })
   }
 
@@ -155,8 +194,17 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
     const { result, heldFor } = step
     const id = result.request_id
     const payee = persona.payees.find((p) => p.payee_id === form.payeeId)?.label ?? form.payeeId
+    const amount = parseAmount(form.amount)
+    const path = (
+      <MoneyPath
+        payee={payee}
+        amount={amount}
+        type={form.requestType}
+        state={heldFor ? 'released' : pathState(result.tier)}
+      />
+    )
     const common = {
-      summary: t('summary', { amount: rupees(parseAmount(form.amount) ?? 0), payee }),
+      path,
       busy,
       onCancel: () => void run(() => finish(id, ['cancelled'], 'cancelled')),
     }
@@ -175,15 +223,19 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
       )
     }
     const nudge = target === 'pin-with-nudge' ? (result.reasons[0]?.text ?? t('nudgeFallback')) : undefined
-    return <PinScreen {...common} nudge={nudge} onConfirm={onConfirm} />
+    return <PinScreen {...common} summary={t('summary', { amount: rupees(amount ?? 0), payee })} nudge={nudge} onConfirm={onConfirm} />
   }
 
   return (
-    <>
-      <p role="status" className={notice ? 'notice' : 'visually-hidden'}>
-        {notice ? t(notice) : busy && step.at === 'pay' ? t('checking') : ''}
-      </p>
-      {screen()}
-    </>
+    <div className="columns">
+      <main>
+        <p role="status" className={notice ? 'notice' : 'visually-hidden'}>
+          {notice ? t(notice) : busy && step.at === 'pay' ? t('checking') : ''}
+        </p>
+        {screen()}
+        {!wide && seen && step.at === 'result' && !waking && !retry && <WhyDisclosure seen={seen} scorer={scorer} />}
+      </main>
+      {wide && <SawPanel seen={seen} scorer={scorer} />}
+    </div>
   )
 }

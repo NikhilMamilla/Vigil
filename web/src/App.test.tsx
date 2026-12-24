@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from './api'
 import { App } from './App'
 import en from './i18n/en.json'
 import hi from './i18n/hi.json'
+import te from './i18n/te.json'
 
 vi.mock('./api', async (original) => ({
   ...(await original<typeof api>()),
@@ -618,5 +619,112 @@ describe('dashboard', () => {
     fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
     expect(heading().textContent).toBe(hi.dashTitle)
     expect(rowsOf(hi.dashHolds)[0]).toContain(hi.outcome_pending)
+  })
+})
+
+describe('design system', () => {
+  const path = () => screen.getByRole('img').getAttribute('aria-label')
+  const wideScreen = () =>
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('starts light and remembers the dark theme', async () => {
+    await openPay()
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await click(en.themeDark)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    cleanup()
+    await openPay()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(button(en.themeLight)).toBeTruthy()
+  })
+
+  it('still switches theme when storage is blocked', async () => {
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+    await openPay()
+    await click(en.themeDark)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('draws the money path from the form as it is filled in', async () => {
+    await openPay()
+    expect(path()).toBe('No amount yet from you to Fresh Basket Grocers. Started as: Pay. Not checked yet.')
+    type(en.amount, '25000')
+    fireEvent.click(screen.getByRole('radio', { name: 'New contact' }))
+    fireEvent.click(screen.getByRole('radio', { name: en.type_link }))
+    expect(path()).toBe('₹25,000 from you to New contact. Started as: Payment link. Not checked yet.')
+  })
+
+  it.each(['allow', 'nudge', 'hold', 'block'] as const)('reads the %s decision out as a sentence', async (tier) => {
+    await payTo(result(tier))
+    expect(path()).toBe(`₹700 from you to Fresh Basket Grocers. Started as: Pay. ${en[`pathSay_${tier}`]}`)
+  })
+
+  it.each([false, true])('shows an unknown tier as a hold and never as allowed (wide: %s)', async (wide) => {
+    if (wide) wideScreen()
+    await payTo({ ...result('hold'), tier: 'new-tier' as api.Tier, safe_action: 'new-action' as 'cancel' })
+    expect(path()).toContain(en.pathSay_hold)
+    expect(heading().textContent).toBe(en.holdTitle)
+    expect(screen.queryAllByText('new-tier')).toHaveLength(wide ? 1 : 0)
+  })
+
+  it('says why a disabled button is disabled', async () => {
+    const why = (name: string) => document.getElementById(button(name).getAttribute('aria-describedby')!)
+    await payTo(result('hold'))
+    await pass(1_000)
+    expect(why(en.continueAnyway)!.textContent).toBe('Available in 59 seconds')
+    await pass(59_000)
+    expect(why(en.continueAnyway)).toBeNull()
+    cleanup()
+    await payTo(result('nudge'))
+    expect(why(en.confirmPayment)!.textContent).toBe(en.confirmWhy)
+  })
+
+  it('shows on a wide screen exactly what was sent and returned', async () => {
+    wideScreen()
+    mocked.fetchHealth.mockResolvedValue('stub')
+    mocked.scorePayment.mockResolvedValue(result('hold', ['Reason one']))
+    await openPay()
+    const panel = () => within(screen.getByRole('complementary', { name: en.sawTitle }))
+    expect(panel().getByText(en.sawEmpty)).toBeTruthy()
+    expect(panel().queryByText('stub')).toBeNull()
+    type(en.amount, '700')
+    await click(en.payButton)
+    const facts = () =>
+      Object.fromEntries(panel().getAllByRole('term').map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]))
+    expect(facts()).toEqual({
+      [en.sawAmount]: '₹700', [en.sawType]: en.type_pay, [en.sawOnCall]: en.no, [en.sawMinutes]: '0',
+      [en.sawTime]: expect.stringMatching(/IST$/), [en.sawRisk]: '0.500', [en.sawTier]: en.tier_hold,
+      [en.sawHoldSeconds]: '60', [en.sawSafe]: en.safe_cancel, [en.sawLatency]: '5 ms', [en.sawScorer]: 'stub',
+      R01: 'Reason one',
+    })
+    await click(en.cancelPayment)
+    expect(facts()[en.sawAmount]).toBe('₹700')
+    await click(en.anotherPayment)
+    expect(panel().getByText(en.sawEmpty)).toBeTruthy()
+  })
+
+  it('keeps the same facts behind Why? on a narrow screen', async () => {
+    await payTo(result('hold'))
+    const why = screen.getByText(en.why).closest('details')!
+    expect(why.textContent).toBe(en.why)
+    why.open = true
+    await act(async () => void fireEvent(why, new Event('toggle')))
+    expect(within(why).getByText(en.sawUnknown)).toBeTruthy() // health gave no scorer name
+    expect(within(why).getByText('R01')).toBeTruthy()
+  })
+
+  it('has every string in Hindi, and every key in Telugu', () => {
+    expect(Object.keys(hi)).toEqual(Object.keys(en))
+    expect(Object.values(hi).every(Boolean)).toBe(true)
+    expect(Object.keys(te)).toEqual(Object.keys(en))
   })
 })

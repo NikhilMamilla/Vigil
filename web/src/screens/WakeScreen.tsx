@@ -15,7 +15,7 @@ export function WakeScreen() {
     <>
       <Heading>{t('wakeTitle')}</Heading>
       <p>{t('wakeText')}</p>
-      <p className="countdown" aria-hidden="true" data-testid="elapsed">
+      <p className="key-figure" aria-hidden="true" data-testid="elapsed">
         {t('wakeElapsed', { n: elapsed })}
       </p>
       <p className="visually-hidden" aria-live="polite" data-testid="elapsed-spoken">

@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { Persona } from '../api'
 import { useT } from '../i18n'
+import { Icon } from '../Icons'
+import { MoneyPath } from '../MoneyPath'
 import { parseAmount, parseMinutes, REQUEST_TYPES, type Form } from '../payment'
 import { DemoShortcuts } from './DemoShortcuts'
 import { Heading } from './Heading'
@@ -36,8 +38,12 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
     <>
       <Heading>{t('payTitle')}</Heading>
       <div className="row">
-        <span>{t('payingAs', { name: persona.name })}</span>
-        <button className="link" onClick={onChangePerson} disabled={busy}>
+        <span>
+          {t('payingAs', { name: persona.name })}
+          {busy && <span className="help"> {t('busyNote')}</span>}
+        </span>
+        <button className="compact" onClick={onChangePerson} disabled={busy}>
+          <Icon name="arrow-left" />
           {t('changePerson')}
         </button>
       </div>
@@ -60,37 +66,40 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
 
         <div className="field">
           <label htmlFor="amount">{t('amount')}</label>
-          <input
-            id="amount"
-            ref={amountRef}
-            inputMode="decimal"
-            autoComplete="off"
-            value={form.amount}
-            onChange={(e) => set({ amount: e.target.value })}
-            aria-invalid={showErrors && badAmount}
-            aria-describedby="amount-error"
-          />
-          <p id="amount-error" role="alert" className="error">
-            {showErrors && badAmount ? t('amountError') : ''}
-          </p>
+          <div className="amount-box">
+            <span aria-hidden="true">₹</span>
+            <input
+              id="amount"
+              ref={amountRef}
+              inputMode="decimal"
+              autoComplete="off"
+              value={form.amount}
+              onChange={(e) => set({ amount: e.target.value })}
+              aria-invalid={showErrors && badAmount}
+              aria-describedby="amount-error"
+            />
+          </div>
+          <ErrorText id="amount-error" text={showErrors && badAmount ? t('amountError') : ''} />
         </div>
 
         <fieldset>
           <legend>{t('requestType')}</legend>
-          {REQUEST_TYPES.map((type) => (
-            <label className="choice" key={type}>
-              <input
-                type="radio"
-                name="request-type"
-                checked={form.requestType === type}
-                onChange={() => set({ requestType: type })}
-              />
-              <span>{t(`type_${type}`)}</span>
-            </label>
-          ))}
+          <div className="segments">
+            {REQUEST_TYPES.map((type) => (
+              <label key={type}>
+                <input
+                  type="radio"
+                  name="request-type"
+                  checked={form.requestType === type}
+                  onChange={() => set({ requestType: type })}
+                />
+                <span>{t(`type_${type}`)}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
 
-        <div className="field">
+        <div className="field call">
           <label className="choice">
             <input
               type="checkbox"
@@ -101,7 +110,9 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
             />
             <span>{t('callSwitch')}</span>
           </label>
-          <p id="call-help">{t('callHelp')}</p>
+          <p id="call-help" className="help">
+            <Icon name="info" /> {t('callHelp')}
+          </p>
           {form.onCall && (
             <>
               <label htmlFor="minutes">{t('callMinutes')}</label>
@@ -115,19 +126,33 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
                 aria-invalid={showErrors && badMinutes}
                 aria-describedby="minutes-error"
               />
-              <p id="minutes-error" role="alert" className="error">
-                {showErrors && badMinutes ? t('minutesError') : ''}
-              </p>
+              <ErrorText id="minutes-error" text={showErrors && badMinutes ? t('minutesError') : ''} />
             </>
           )}
         </div>
 
+        <MoneyPath
+          payee={persona.payees.find((p) => p.payee_id === form.payeeId)?.label ?? form.payeeId}
+          amount={parseAmount(form.amount)}
+          type={form.requestType}
+          state={busy ? 'checking' : 'idle'}
+        />
         <button className="primary" type="submit" disabled={busy}>
           {busy ? t('checking') : t('payButton')}
         </button>
+        {busy && <p className="help">{t('busyNote')}</p>}
       </form>
 
       <DemoShortcuts persona={persona} busy={busy} onFill={onChange} onReset={onReset} />
     </>
+  )
+}
+
+function ErrorText({ id, text }: { id: string; text: string }) {
+  return (
+    <p id={id} role="alert" className="error">
+      {text && <Icon name="triangle-alert" />}
+      {text}
+    </p>
   )
 }
