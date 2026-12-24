@@ -1,6 +1,7 @@
 """Evaluation of the trained model for ml/reports/model.md. Run by python -m vigil_ml.train. Synthetic data only.
 
-The test split (IST days 75+) is scored once, after the grid, calibration and comparison models are fixed.
+The test split (IST days 75+) is scored after the grid and calibration are fixed. It had already been viewed once,
+for model v1 (M3), before this revision.
 Tiers follow the API (api/app/services/tiering.py): calibrated risk -> tier, capped at model_max_tier,
 then raised by rule floors. Reasons follow api/app/services/explain.py: forced codes, then driver codes by
 summed positive contribution, filtered by show_if and capped per tier.
@@ -15,7 +16,6 @@ from datetime import date, datetime, time as dtime, timedelta
 from pathlib import Path
 
 import numpy as np
-import xgboost as xgb
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
 from sklearn.pipeline import make_pipeline
@@ -36,6 +36,14 @@ CODE_OF_FEATURE = {f: c["code"] for c in REASON_CODES["codes"] for f in c["featu
 USUAL_PAYMENT = {"payer_demo_1": ("payee_grocer_1", 700), "payer_demo_2": ("payee_canteen_1", 85),
                  "payer_demo_3": ("payee_wholesale_1", 5500), "payer_demo_4": ("payee_pharmacy_1", 475),
                  "payer_demo_5": ("payee_metro_1", 500), "payer_demo_6": ("payee_books_1", 195)}
+# Model v1 (M3, version xgb-44587f1a0c) test results as published in its report, on the M3 data (before the
+# high-value impersonation change), for the side-by-side table. Not recomputed: v1 needed the Isolation Forest.
+V1 = {"version": "xgb-44587f1a0c", "test_rows": 179_799, "test_scams": 1_275, "base_rate": 0.00709,
+      "shipped": {"pr_auc": 0.914, "ci": (0.902, 0.928), "recall_1pct": 0.9161, "recall_0_5pct": 0.6886,
+                  "honest_for_80": 0.0004, "recall_fpr_0_1pct": 0.8400, "recall_fpr_1pct": 0.9506},
+      "model_rules": {"pr_auc": 0.910, "ci": (0.897, 0.924), "recall_1pct": 0.9145, "recall_0_5pct": 0.6886,
+                      "honest_for_80": 0.0006, "recall_fpr_0_1pct": 0.8361, "recall_fpr_1pct": 0.9498},
+      "honest_hold_block": 0.00044, "scam_tiers": {"allow": 0.1843, "nudge": 0.0753, "hold": 0.6651, "block": 0.0753}}
 DEMO_DAY = date(2026, 12, 24)  # fixed so the report is reproducible; seed dates are days before this
 
 
@@ -80,8 +88,15 @@ def memory_after_load_mb(model_dir: Path) -> float:
     return float(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout)
 
 
-def demo_cases(scorer: Scorer) -> list[dict]:
-    """Risk, tier, drivers and shown reasons for the demo seed cases. Report only; nothing is tuned."""
+DEMO_CASES = [("honest repeat", None, None, "pay", 0),  # payee and amount from USUAL_PAYMENT
+              ("pull, new payee, 25,000", "payee_new_1", 25000, "pull", 0),
+              ("impersonation on a 15 min call, 49,000", "payee_new_1", 49000, "pay", 15),
+              ("Quick Refund Desk, 2,000", "payee_mule_1", 2000, "pay", 0),
+              ("small new contact on a 5 min call, 300", "payee_new_1", 300, "pay", 5)]
+
+
+def demo_inputs(cases=DEMO_CASES) -> list[tuple]:
+    """(payer_id, case, payment, user_state, payee_state) for each demo payer and case, built like the API does."""
     if not SEED_FILE.is_file():
         return []
     seed = json.loads(SEED_FILE.read_text(encoding="utf-8"))
@@ -90,22 +105,18 @@ def demo_cases(scorer: Scorer) -> list[dict]:
         return datetime.combine(DEMO_DAY - timedelta(days=days_ago), dtime.fromisoformat(clock), IST)
 
     payees = {p["payee_id"]: p for p in seed["payees"]}
-    rows = []
+    out = []
     for u in seed["users"]:
         pays = sorted(((at(d, c), pid, amt) for d, c, pid, amt in u["payments"]), reverse=True)
         ts = datetime.combine(DEMO_DAY, pays[0][0].time(), IST)  # the payer's latest clock time, today
-        cases = [("honest repeat", *USUAL_PAYMENT[u["payer_id"]], "pay", 0),
-                 ("pull, new payee, 25,000", "payee_new_1", 25000, "pull", 0),
-                 ("impersonation on a 15 min call, 49,000", "payee_new_1", 49000, "pay", 15),
-                 ("Quick Refund Desk, 2,000", "payee_mule_1", 2000, "pay", 0),
-                 ("small new contact on a 5 min call, 300", "payee_new_1", 300, "pay", 5)]
         recent = [p for p in pays if p[0] < ts][:30]
         amounts = sorted(a for _, _, a in recent)
         pos = 0.9 * (len(amounts) - 1)
         lo = int(pos)
-        hours = [t.hour + t.minute / 60 for t, _, _ in recent]
-        ang = np.array(hours) * 2 * np.pi / 24
+        ang = np.array([t.hour + t.minute / 60 for t, _, _ in recent]) * 2 * np.pi / 24
         for name, payee_id, amount, rq, minutes in cases:
+            if payee_id is None:
+                payee_id, amount = USUAL_PAYMENT[u["payer_id"]]
             user = {"n_payments": len(recent), "median_amount": statistics.median(amounts),
                     "p90_amount": amounts[lo] + (amounts[min(lo + 1, len(amounts) - 1)] - amounts[lo]) * (pos - lo),
                     "usual_hour": float(np.arctan2(np.sin(ang).sum(), np.cos(ang).sum()) * 24 / (2 * np.pi) % 24),
@@ -120,17 +131,25 @@ def demo_cases(scorer: Scorer) -> list[dict]:
                      or band >= TIERS["confirmed_scam"]["or_risk_band"]}
             payment = {"payer_id": u["payer_id"], "payee_id": payee_id, "amount_inr": amount, "request_type": rq,
                        "timestamp": ts, "active_call": minutes > 0, "call_minutes": float(minutes)}
-            f = build_features(payment, user, payee)
-            model_risk, drivers = scorer.score(f)
-            ruled = apply_rules(f, payee, model_risk)
-            risk = min(1.0, ruled.risk)
-            tier = tier_of(risk, ruled.tier_floor)
-            truth = set(reason_truth(f))
-            codes = list(dict.fromkeys([*ruled.forced_reasons,
-                                        *driver_codes([d["feature"] for d in drivers], [d["contribution"] for d in drivers])]))
-            shown = [c for c in codes if c in truth][: TIERS["max_reasons"][tier]]
-            rows.append({"payer": u["payer_id"], "case": name, "model_risk": model_risk, "risk": risk, "tier": tier,
-                         "drivers": drivers[:3], "reasons": shown, "rules": ruled.rule_hits})
+            out.append((u["payer_id"], name, payment, user, payee))
+    return out
+
+
+def demo_cases(scorer: Scorer) -> list[dict]:
+    """Risk, tier, drivers and shown reasons for the demo seed cases. Report only; nothing is tuned."""
+    rows = []
+    for payer, name, payment, user, payee in demo_inputs():
+        f = build_features(payment, user, payee)
+        model_risk, drivers = scorer.score(f)
+        ruled = apply_rules(f, payee, model_risk)
+        risk = min(1.0, ruled.risk)
+        tier = tier_of(risk, ruled.tier_floor)
+        truth = set(reason_truth(f))
+        codes = list(dict.fromkeys([*ruled.forced_reasons,
+                                    *driver_codes([d["feature"] for d in drivers], [d["contribution"] for d in drivers])]))
+        shown = [c for c in codes if c in truth][: TIERS["max_reasons"][tier]]
+        rows.append({"payer": payer, "case": name, "model_risk": model_risk, "risk": risk, "tier": tier,
+                     "drivers": drivers[:3], "reasons": shown, "rules": ruled.rule_hits})
     return rows
 
 
@@ -142,7 +161,7 @@ def report(ctx: dict, info: dict, model_dir: Path, train_seconds: float) -> tupl
     y = y_all[te]
     groups = p["payer_id"].to_numpy()[te]
     scorer = Scorer.load(str(model_dir))
-    x16, x17 = info["x16"], info["x17"]
+    x16 = info["x16"]
 
     logit = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=2000, random_state=SEED))
     logit.fit(x16[tr], y_all[tr])
@@ -161,8 +180,7 @@ def report(ctx: dict, info: dict, model_dir: Path, train_seconds: float) -> tupl
         "rules-only": rules_score(f_te, confirmed),
         "amount-only": f_te["amount_ratio_median"].to_numpy(),
         "logistic": logit.predict_proba(x16[te])[:, 1],
-        "XGBoost without anomaly_score": info["no_anomaly"].predict(xgb.DMatrix(x16[te], feature_names=FEATURE_NAMES)),
-        "XGBoost with anomaly_score (shipped, uncalibrated)": raw,
+        "XGBoost v2 (shipped, uncalibrated)": raw,
         "model + rules (calibrated risk, rule floors)": final,
     }
     table = {name: metric_row(y, s, groups) for name, s in scores.items()}
@@ -171,6 +189,9 @@ def report(ctx: dict, info: dict, model_dir: Path, train_seconds: float) -> tupl
     honest, scam = y == 0, y == 1
     tier_share = {t: (float((tiers[honest] == t).mean()), float((tiers[scam] == t).mean())) for t in TIER_ORDER}
     hold_block = np.isin(tiers, ["hold", "block"])
+    rule_hits = {r["id"]: (int(sum(r["id"] in x.rule_hits for x, h in zip(ruled, honest) if h)),
+                           int(sum(r["id"] in x.rule_hits for x, h in zip(ruled, honest) if not h)))
+                 for r in TIERS["rules"]}
     flags1 = alert_flags(final, 0.01)
     scen = p["scenario"].to_numpy()[te]
     first = f_te["is_first_payment_to_payee"].to_numpy() == 1
@@ -232,10 +253,11 @@ def report(ctx: dict, info: dict, model_dir: Path, train_seconds: float) -> tupl
     out = ["# Risk model (measured on synthetic data)", "",
            "All figures are measured on synthetic data from `vigil_ml.generator`; they say nothing about real payments.", "",
            f"Model version `{info['version']}`. Split by IST day: train 0-59, early stopping 60-66, calibration 67-74,",
-           "test 75 onward. The test split was scored once, after every choice below was fixed.", "",
+           "test 75 onward. The test split had already been viewed once, for model v1 (M3), before this revision;",
+           "the v2 values were fixed by the task before any v2 result was seen and were not tuned afterwards.", "",
            "| split | rows | scams | base rate |", "|---|---|---|---|"]
     out += [f"| {n} | {r:,} | {k:,} | {k / r:.3%} |" for n, (r, k) in sizes.items()]
-    out += ["", "## Grid (XGBoost with anomaly_score, early stopping on days 60-66)", "",
+    out += ["", "## Grid (XGBoost with monotone constraints, early stopping on days 60-66)", "",
             "PR-AUC is average precision on days 60-66 at the early-stopped round. The best one is shipped.", "",
             "| max_depth | learning_rate | min_child_weight | rounds | PR-AUC days 60-66 |", "|---|---|---|---|---|"]
     for r in info["grid"]:
@@ -254,17 +276,29 @@ def report(ctx: dict, info: dict, model_dir: Path, train_seconds: float) -> tupl
         out.append(f"| {name} | {f3(r['pr_auc'])} [{r['ci']['pr_auc'][0]:.3f}, {r['ci']['pr_auc'][1]:.3f}] | "
                    f"{pc(r['recall_1pct'])} [{r['ci']['recall_at_1pct'][0]:.2%}, {r['ci']['recall_at_1pct'][1]:.2%}] | "
                    f"{pc(r['recall_0_5pct'])} | {pc(r['honest_for_80'])} | {pc(r['recall_fpr_0_1pct'])} | {pc(r['recall_fpr_1pct'])} |")
-    with_a = table["XGBoost with anomaly_score (shipped, uncalibrated)"]["pr_auc"]
-    without = table["XGBoost without anomaly_score"]["pr_auc"]
-    out += ["", f"anomaly_score: PR-AUC {with_a:.3f} with it vs {without:.3f} without it "
-            f"({'it helps' if with_a > without + 0.005 else 'no meaningful gain' if with_a >= without - 0.005 else 'it hurts'} "
-            "on this data; the 95% CIs above overlap if the difference is within noise)."]
+    out += ["", "## Model v1 vs v2 (test split)", "",
+            f"v1 (`{V1['version']}`, M3) was measured on the M3 data; v2 on the regenerated data with high-value",
+            "impersonation scams. The test splits differ, so the columns are not a like-for-like comparison.", "",
+            "| metric | v1 shipped | v2 shipped | v1 model + rules | v2 model + rules |", "|---|---|---|---|---|",
+            f"| test rows / scams | {V1['test_rows']:,} / {V1['test_scams']:,} | {len(y):,} / {int(y.sum()):,} | | |",
+            f"| base rate | {V1['base_rate']:.3%} | {y.mean():.3%} | | |"]
+    v2s, v2r = table["XGBoost v2 (shipped, uncalibrated)"], table["model + rules (calibrated risk, rule floors)"]
+    for key, label, fmt in (("pr_auc", "PR-AUC", f3), ("recall_1pct", "recall at 1% alerts", pc),
+                            ("recall_0_5pct", "recall at 0.5% alerts", pc), ("honest_for_80", "honest flagged for 80% recall", pc),
+                            ("recall_fpr_0_1pct", "recall at 0.1% FPR", pc), ("recall_fpr_1pct", "recall at 1% FPR", pc)):
+        out.append(f"| {label} | {fmt(V1['shipped'][key])} | {fmt(v2s[key])} | {fmt(V1['model_rules'][key])} | {fmt(v2r[key])} |")
+    out += ["", "Isolation Forest (removed in v2): in v1, PR-AUC on test was 0.914 with its anomaly_score and 0.910",
+            "without it (95% CIs overlapping), so it added nothing measurable and is no longer part of the model."]
     hb = tier_share["hold"][0] + tier_share["block"][0]
     out += ["", "## Product view (contracts/tiers.json thresholds on calibrated risk, plus rules)", "",
             "| tier | share of honest payments | share of scams |", "|---|---|---|"]
     out += [f"| {t} | {h:.3%} | {s:.2%} |" for t, (h, s) in tier_share.items()]
     out += ["", f"Honest payments at hold or block: {hb:.3%} (target at most 1%: {'met' if hb <= 0.01 else 'NOT met'}). "
-            "Thresholds and data were not changed."]
+            f"Thresholds were not changed. v1 had {V1['honest_hold_block']:.3%} honest at hold or block.",
+            "", "Rule hits on test (all rules in contracts/tiers.json):", "",
+            "| rule | honest payments | scams |", "|---|---|---|"]
+    out += [f"| {rid} | {h:,} | {k:,} |" for rid, (h, k) in rule_hits.items()]
+    out += ["", "v1 scam tiers (M3 data): " + ", ".join(f"{t} {v:.2%}" for t, v in V1["scam_tiers"].items()) + "."]
     out += ["", "## Slices (model + rules)", "",
             "Scam-only slices are scored against all honest test payments. Recall uses the split-wide 1% alert set.",
             f"The history-poor slice is tiny ({int(poor.sum())} rows, {int(scam[poor].sum())} scams): read it as anecdotal.", "",
@@ -299,7 +333,7 @@ def report(ctx: dict, info: dict, model_dir: Path, train_seconds: float) -> tupl
 
     metrics = {"source": "synthetic", "test_rows": int(len(y)), "test_scams": int(y.sum()),
                "test_base_rate": float(y.mean()),
-               "test_pr_auc": table["XGBoost with anomaly_score (shipped, uncalibrated)"]["pr_auc"],
+               "test_pr_auc": table["XGBoost v2 (shipped, uncalibrated)"]["pr_auc"],
                "test_pr_auc_model_plus_rules": table["model + rules (calibrated risk, rule floors)"]["pr_auc"],
                "test_recall_at_1pct_alerts": table["model + rules (calibrated risk, rule floors)"]["recall_1pct"],
                "test_brier_calibrated": brier["calibrated"],

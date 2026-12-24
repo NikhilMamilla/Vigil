@@ -2,10 +2,9 @@
 
 Trains the risk model on synthetic data and writes the serving artifacts, then evaluates once on test.
 Splits by IST day: train 0-59, early stopping 60-66, calibration 67-74, test 75+.
-  1. Isolation Forest on train rows (no labels) over ANOMALY_INPUTS; anomaly_score becomes a model input.
-  2. XGBoost on the 16 features + anomaly_score; 12-config grid, early stopping on PR-AUC (days 60-66),
-     the config with the best average precision on days 60-66 wins.
-  3. Isotonic vs Platt calibration on days 67-74, chosen by mean Brier score over 2 payer-grouped folds.
+  1. XGBoost on the 16 contract features with monotone constraints (MONOTONE); 12-config grid, early
+     stopping on PR-AUC (days 60-66), the config with the best average precision on days 60-66 wins.
+  2. Isotonic vs Platt calibration on days 67-74, chosen by mean Brier score over 2 payer-grouped folds.
 """
 
 import argparse
@@ -15,12 +14,9 @@ import json
 import time
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
-import sklearn
 import xgboost as xgb
-from sklearn.ensemble import IsolationForest
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
@@ -31,16 +27,23 @@ from .eval.metrics import pr_auc
 from .eval.split import model_split_labels
 from .features import build_features_frame
 from .population import compute_population
-from .scorer import ANOMALY_INPUTS, MODEL_INPUTS, anomaly_score, calibrate
+from .scorer import MODEL_INPUTS, calibrate
 
 SEED = 0
 GRID = list(itertools.product((3, 4, 5), (0.05, 0.1), (1, 5)))  # max_depth, learning_rate, min_child_weight
 MAX_ROUNDS, PATIENCE = 2000, 50
+# Monotone constraints: +1 risk never falls as the feature rises, -1 never rises, 0 unconstrained.
+INCREASING = ("log_amount", "amount_ratio_median", "amount_ratio_p90", "amount_over_10k", "is_first_payment_to_payee",
+              "high_value_new_payee", "active_call", "call_minutes", "payee_reports_30d", "payee_risk_band",
+              "hour_deviation", "req_pull", "req_link")
+DECREASING = ("payee_age_days",)
+MONOTONE = {f: 1 if f in INCREASING else -1 if f in DECREASING else 0 for f in FEATURE_NAMES}
 
 
 def fit_xgb(x, y, x_val, y_val, depth, lr, mcw, names):
     params = {"objective": "binary:logistic", "eval_metric": "aucpr", "tree_method": "hist",
-              "max_depth": depth, "eta": lr, "min_child_weight": mcw, "seed": SEED}
+              "max_depth": depth, "eta": lr, "min_child_weight": mcw, "seed": SEED,
+              "monotone_constraints": "(" + ",".join(str(MONOTONE[f]) for f in names) + ")"}
     dtrain, dval = xgb.DMatrix(x, y, feature_names=names), xgb.DMatrix(x_val, y_val, feature_names=names)
     booster = xgb.train(params, dtrain, MAX_ROUNDS, evals=[(dval, "early_stop")],
                         early_stopping_rounds=PATIENCE, verbose_eval=False)
@@ -90,39 +93,30 @@ def train(ctx: dict, out: Path, grid=GRID, log=print) -> dict:
     x16 = ctx["features"][FEATURE_NAMES].to_numpy(dtype=np.float64)
     tr, es, ca = split == "train", split == "early_stop", split == "calibration"
 
-    iso = IsolationForest(n_estimators=100, max_samples=256, random_state=SEED, n_jobs=1)
-    iso.fit(x16[tr][:, [FEATURE_NAMES.index(f) for f in ANOMALY_INPUTS]])
-    x17 = np.column_stack([x16, anomaly_score(iso, x16[:, [FEATURE_NAMES.index(f) for f in ANOMALY_INPUTS]])])
-
     results, best = [], None
     for depth, lr, mcw in grid:
-        booster, r = fit_xgb(x17[tr], y[tr], x17[es], y[es], depth, lr, mcw, MODEL_INPUTS)
+        booster, r = fit_xgb(x16[tr], y[tr], x16[es], y[es], depth, lr, mcw, MODEL_INPUTS)
         results.append(r)
         log(f"  grid depth={depth} lr={lr} mcw={mcw}: rounds {r['rounds']}, PR-AUC days 60-66 {r['pr_auc']:.4f}")
         if best is None or r["pr_auc"] > best[1]["pr_auc"]:
             best = (booster, r)
     booster, chosen = best
 
-    dm_ca = xgb.DMatrix(x17[ca], feature_names=MODEL_INPUTS)
+    dm_ca = xgb.DMatrix(x16[ca], feature_names=MODEL_INPUTS)
     margin = booster.predict(dm_ca, output_margin=True)
     raw = 1 / (1 + np.exp(-margin))
     cal, briers = choose_calibration(raw, margin, y[ca], ctx["payments"]["payer_id"].to_numpy()[ca])
     log(f"  calibration Brier (2-fold, days 67-74): {briers} -> {cal['method']}")
 
-    # Comparison model for the report only (not shipped): same config without anomaly_score.
-    no_anom, no_anom_info = fit_xgb(x16[tr], y[tr], x16[es], y[es], chosen["max_depth"],
-                                    chosen["learning_rate"], chosen["min_child_weight"], FEATURE_NAMES)
-
     out.mkdir(parents=True, exist_ok=True)
     booster.save_model(str(out / "model.json"))
-    joblib.dump(iso, out / "isolation_forest.joblib", compress=3)
     (out / "calibrator.json").write_text(json.dumps(cal) + "\n", encoding="utf-8")
     (out / "population.json").write_text(json.dumps(ctx["population"], indent=2) + "\n", encoding="utf-8")
     version = "xgb-" + hashlib.sha256((out / "model.json").read_bytes()).hexdigest()[:10]
     meta = {
         "version": version, "source": "synthetic",
-        "features": FEATURE_NAMES, "model_inputs": MODEL_INPUTS, "anomaly_inputs": ANOMALY_INPUTS,
-        "libraries": {"numpy": np.__version__, "scikit-learn": sklearn.__version__, "xgboost": xgb.__version__},
+        "features": FEATURE_NAMES, "model_inputs": MODEL_INPUTS, "monotone_constraints": MONOTONE,
+        "libraries": {"numpy": np.__version__, "xgboost": xgb.__version__},
         "splits": "IST day: train 0-59, early_stop 60-66, calibration 67-74, test 75+",
         "train_rows": int(tr.sum()), "train_scams": int(y[tr].sum()),
         "chosen": chosen, "calibration": {"method": cal["method"], "brier_2fold": briers},
@@ -130,7 +124,7 @@ def train(ctx: dict, out: Path, grid=GRID, log=print) -> dict:
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return {"grid": results, "chosen": chosen, "briers": briers, "calibration": cal["method"], "version": version,
-            "x16": x16, "x17": x17, "no_anomaly": no_anom, "no_anomaly_info": no_anom_info}
+            "x16": x16}
 
 
 def main(argv=None) -> None:

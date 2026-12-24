@@ -2,30 +2,20 @@
 
 risk: calibrated probability of fraud in [0, 1], before rules (the API applies rules after).
 drivers: XGBoost's exact TreeSHAP contributions (pred_contribs, log-odds units), positive only,
-largest first, as [{"feature", "contribution"}]. The Isolation Forest's anomaly_score is an extra
-model input and can appear as a driver; the API maps it to R03 (contracts/reason_codes.json).
-
-Artifacts are trusted files from this repository: isolation_forest.joblib is a pickle, so never point
-the loader at a directory you do not control.
+largest first, as [{"feature", "contribution"}]. The model's inputs are exactly the 16 contract features.
+Serving needs only numpy and xgboost (plus pandas for vigil_ml.features).
 """
 
 import json
 from pathlib import Path
 
-import joblib
 import numpy as np
 import xgboost as xgb
 
 from .contracts import FEATURE_NAMES
 
-ANOMALY_INPUTS = ["log_amount", "amount_ratio_median", "hour_deviation", "payments_last_hour"]
-MODEL_INPUTS = [*FEATURE_NAMES, "anomaly_score"]
-ARTIFACTS = ("model.json", "isolation_forest.joblib", "calibrator.json", "population.json", "meta.json")
-
-
-def anomaly_score(iso, x: np.ndarray) -> np.ndarray:
-    """Higher means more anomalous (negated score_samples)."""
-    return -iso.score_samples(np.asarray(x, dtype=np.float64))
+MODEL_INPUTS = list(FEATURE_NAMES)
+ARTIFACTS = ("model.json", "calibrator.json", "population.json", "meta.json")
 
 
 def calibrate(cal: dict, raw: np.ndarray, margin: np.ndarray) -> np.ndarray:
@@ -37,8 +27,8 @@ def calibrate(cal: dict, raw: np.ndarray, margin: np.ndarray) -> np.ndarray:
 
 
 class Scorer:
-    def __init__(self, booster: xgb.Booster, iso, calibrator: dict, meta: dict):
-        self.booster, self.iso, self.calibrator, self.meta = booster, iso, calibrator, meta
+    def __init__(self, booster: xgb.Booster, calibrator: dict, meta: dict):
+        self.booster, self.calibrator, self.meta = booster, calibrator, meta
         self.version: str = str(meta["version"])
 
     @classmethod
@@ -53,17 +43,11 @@ class Scorer:
         booster = xgb.Booster()
         booster.load_model(str(d / "model.json"))
         calibrator = json.loads((d / "calibrator.json").read_text(encoding="utf-8"))
-        return cls(booster, joblib.load(d / "isolation_forest.joblib"), calibrator, meta)
-
-    def model_matrix(self, rows: np.ndarray) -> np.ndarray:
-        """16 contract features (in order) -> 17 model inputs with anomaly_score appended."""
-        idx = [FEATURE_NAMES.index(f) for f in ANOMALY_INPUTS]
-        return np.column_stack([rows, anomaly_score(self.iso, rows[:, idx])])
+        return cls(booster, calibrator, meta)
 
     def contributions(self, rows: np.ndarray) -> np.ndarray:
-        """TreeSHAP contributions, one column per model input plus the bias as the last column."""
-        dm = xgb.DMatrix(self.model_matrix(rows), feature_names=MODEL_INPUTS)
-        return self.booster.predict(dm, pred_contribs=True)
+        """TreeSHAP contributions, one column per contract feature plus the bias as the last column."""
+        return self.booster.predict(xgb.DMatrix(rows, feature_names=MODEL_INPUTS), pred_contribs=True)
 
     def risk_from_contributions(self, contribs: np.ndarray) -> np.ndarray:
         margin = contribs.sum(axis=1)
