@@ -55,6 +55,7 @@ async function payTo(score: api.ScoreResponse) {
 beforeEach(() => {
   vi.useFakeTimers()
   vi.resetAllMocks()
+  localStorage.clear()
   window.history.replaceState(null, '', '/')
   mocked.fetchHealth.mockResolvedValue()
   mocked.fetchPersonas.mockResolvedValue([PERSONA])
@@ -494,6 +495,18 @@ describe('service and language', () => {
     await click(hi.payButton)
     expect(mocked.scorePayment.mock.calls[0][0].lang).toBe('hi')
     expect(heading().textContent).toBe(hi.blockTitle)
+  })
+
+  it('keeps the language after a page load, and ignores an unknown saved one', async () => {
+    await openPay()
+    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
+    cleanup()
+    await openPay()
+    expect(heading().textContent).toBe(hi.payTitle)
+    cleanup()
+    localStorage.setItem('vigil-lang', 'xx')
+    await openPay()
+    expect(heading().textContent).toBe(en.payTitle)
   })
 
   it('shows English for Telugu while its strings are empty', async () => {

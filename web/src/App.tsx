@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import * as api from './api'
-import { LangContext, LANGUAGES, STRINGS, translate, type Key } from './i18n'
+import { LangContext, LANGUAGES, STRINGS, translate, useLang, type Key } from './i18n'
 import { emptyForm, istTimestamp, parseAmount, parseMinutes, rupees, screenForTier, type Form } from './payment'
 import { Icon } from './Icons'
 import { MoneyPath, type PathState } from './MoneyPath'
@@ -27,7 +27,7 @@ const pathState = (tier: api.Tier): PathState => (['allow', 'nudge', 'block'].in
 const ENDING_FOR: Partial<Record<api.FeedbackResult, Ending>> = { not_found: 'expired', conflict: 'conflict' }
 
 export function App() {
-  const [lang, setLang] = useState<api.Lang>('en')
+  const [lang, setLang] = useLang()
   const { theme, toggle } = useTheme()
   const t = (key: Key) => translate(lang, key)
   const isDashboard = window.location.pathname.replace(/\/+$/, '') === '/dashboard'
