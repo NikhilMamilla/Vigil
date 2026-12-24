@@ -85,7 +85,7 @@ export class ApiError extends Error {
 }
 
 export const TIMEOUT_MS = 6000
-export const WAKE_TIMEOUT_MS = 90_000 // health only: a sleeping server needs about a minute
+export const WAKE_TIMEOUT_MS = 240_000 // health only: a sleeping server also has to load the model
 const BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
 async function call<T>(

@@ -97,7 +97,7 @@
   "done_conflict_text": "A different choice was already saved for this payment, so nothing changed.",
   "anotherPayment": "Make another payment",
   "wakeTitle": "Waking the Vigil service",
-  "wakeText": "The demo server sleeps when idle. This can take up to a minute.",
+  "wakeText": "The demo server sleeps when idle. This can take a few minutes.",
   "wakeElapsed": "{n} seconds so far",
   "unreachableTitle": "Cannot reach the Vigil service",
   "unreachableText": "Nothing was lost. Check that the service is running, then try again.",

@@ -51,7 +51,7 @@ describe('API client', () => {
     ['personas', 6000, () => fetchPersonas()],
     ['score', 6000, () => scorePayment(request)],
     ['feedback', 6000, () => sendFeedback('id-1', 'cancelled')],
-    ['health', 90_000, () => fetchHealth()],
+    ['health', 240_000, () => fetchHealth()],
   ] as [string, number, () => Promise<unknown>][])('gives up on %s after %i ms, not before', async (_name, limit, send) => {
     vi.useFakeTimers()
     expect(TIMEOUT_MS).toBe(6000)

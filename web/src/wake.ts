@@ -5,7 +5,7 @@ const RETRY_DELAY_MS = 3000
 const KEEP_ALIVE_MS = 10 * 60_000
 
 /**
- * Waits for a sleeping API. A quick failure is tried again until the 90 seconds are used up.
+ * Waits for a sleeping API. A quick failure is tried again until WAKE_TIMEOUT_MS is used up.
  * Returns the scorer name, if the service reports it.
  */
 export async function wakeService(): Promise<string | void> {
