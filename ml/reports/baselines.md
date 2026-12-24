@@ -8,20 +8,20 @@ with seed 0). 95% CIs: 200 bootstrap resamples by payer, test split only.
 
 | split | rows | scams |
 |---|---|---|
-| train | 654,829 | 2,878 |
-| validation | 174,823 | 894 |
-| test | 179,799 | 1,275 |
+| train | 654,831 | 2,880 |
+| validation | 174,818 | 889 |
+| test | 179,802 | 1,278 |
 
 ## Summary
 
-Logistic PR-AUC on test is 0.709, which is not above 0.95. The most suspicious single features (highest PR-AUC alone on test) are `payee_age_days` (0.269), `payee_reports_30d` (0.162), `payee_risk_band` (0.094).
+Logistic PR-AUC on test is 0.722, which is not above 0.95. The most suspicious single features (highest PR-AUC alone on test) are `payee_age_days` (0.258), `payee_reports_30d` (0.169), `payee_risk_band` (0.097).
 
 ## History-poor slice (fewer than 5 earlier payments)
 
 | split | rows | scams |
 |---|---|---|
-| validation | 377 | 10 |
-| test | 232 | 9 |
+| validation | 374 | 14 |
+| test | 233 | 10 |
 
 ## Single-feature PR-AUC, test split
 
@@ -29,30 +29,30 @@ Each feature alone as the score; `negative` means the negated feature scored hig
 
 | feature | PR-AUC | direction |
 |---|---|---|
-| payee_age_days | 0.269 | negative |
-| payee_reports_30d | 0.162 | feature |
-| payee_risk_band | 0.094 | feature |
-| is_first_payment_to_payee | 0.056 | feature |
-| amount_ratio_median | 0.037 | feature |
-| call_minutes | 0.035 | feature |
-| amount_ratio_p90 | 0.033 | feature |
-| req_pull | 0.033 | feature |
-| active_call | 0.026 | feature |
-| hour_deviation | 0.019 | feature |
-| log_amount | 0.018 | feature |
+| payee_age_days | 0.258 | negative |
+| payee_reports_30d | 0.169 | feature |
+| payee_risk_band | 0.097 | feature |
+| amount_ratio_median | 0.057 | feature |
+| is_first_payment_to_payee | 0.057 | feature |
+| amount_ratio_p90 | 0.052 | feature |
+| req_pull | 0.037 | feature |
+| call_minutes | 0.033 | feature |
+| log_amount | 0.028 | feature |
+| active_call | 0.025 | feature |
+| hour_deviation | 0.018 | feature |
+| high_value_new_payee | 0.016 | feature |
 | req_link | 0.009 | feature |
 | payments_last_hour | 0.009 | negative |
-| high_value_new_payee | 0.008 | feature |
+| amount_over_10k | 0.008 | feature |
 | req_qr | 0.008 | negative |
-| amount_over_10k | 0.007 | feature |
 
 ## Overall, validation split
 
 | baseline | PR-AUC | recall at 1% alerts | recall at 0.5% alerts | honest flagged for 80% recall |
 |---|---|---|---|---|
-| rules-only | 0.083 | 8.84% | 8.39% | 79.23% |
-| amount-only | 0.027 | 1.79% | 0.34% | 19.38% |
-| logistic | 0.743 | 85.23% | 68.12% | 0.36% |
+| rules-only | 0.142 | 18.11% | 17.44% | 77.17% |
+| amount-only | 0.059 | 10.12% | 7.31% | 19.11% |
+| logistic | 0.740 | 85.26% | 68.84% | 0.35% |
 
 ## Slices, validation split
 
@@ -60,47 +60,47 @@ Recall uses the split-wide alert set; PR-AUC and honest-for-80% are computed wit
 
 | baseline | slice | rows | scams | PR-AUC | recall at 1% | recall at 0.5% | honest flagged for 80% recall |
 |---|---|---|---|---|---|---|---|
-| rules-only | scenario=impersonation (+ all honest) | 174,318 | 389 | 0.002 | 1.03% | 0.51% | 78.04% |
-| rules-only | scenario=pull_trap (+ all honest) | 174,248 | 319 | 0.017 | 2.82% | 2.51% | 79.09% |
-| rules-only | scenario=mule (+ all honest) | 174,115 | 186 | 0.350 | 35.48% | 34.95% | 66.67% |
-| rules-only | persona=salaried | 48,366 | 270 | 0.079 | 8.52% | 8.15% | 79.24% |
-| rules-only | persona=senior | 8,334 | 211 | 0.118 | 10.43% | 9.95% | 79.18% |
-| rules-only | persona=shopkeeper | 89,381 | 189 | 0.065 | 7.41% | 6.35% | 77.53% |
-| rules-only | persona=student | 28,742 | 224 | 0.088 | 8.93% | 8.93% | 71.85% |
-| rules-only | history-poor (<5 earlier payments) | 377 | 10 | 0.221 | 20.00% | 20.00% | 30.79% |
-| rules-only | history >= 5 earlier payments | 174,446 | 884 | 0.082 | 8.71% | 8.26% | 78.15% |
-| rules-only | scams to confirmed-scam payees (+ all honest) | 173,999 | 70 | 1.000 | 100.00% | 100.00% | 0.00% |
-| rules-only | scams to other payees (+ all honest) | 174,753 | 824 | 0.005 | 1.09% | 0.61% | 83.14% |
-| amount-only | scenario=impersonation (+ all honest) | 174,318 | 389 | 0.020 | 4.11% | 0.77% | 8.46% |
-| amount-only | scenario=pull_trap (+ all honest) | 174,248 | 319 | 0.006 | 0.00% | 0.00% | 25.67% |
-| amount-only | scenario=mule (+ all honest) | 174,115 | 186 | 0.005 | 0.00% | 0.00% | 17.78% |
-| amount-only | persona=salaried | 48,366 | 270 | 0.029 | 0.00% | 0.00% | 17.91% |
-| amount-only | persona=senior | 8,334 | 211 | 0.136 | 0.00% | 0.00% | 19.12% |
-| amount-only | persona=shopkeeper | 89,381 | 189 | 0.009 | 0.00% | 0.00% | 25.61% |
-| amount-only | persona=student | 28,742 | 224 | 0.048 | 7.14% | 1.34% | 15.71% |
-| amount-only | history-poor (<5 earlier payments) | 377 | 10 | 0.080 | 0.00% | 0.00% | 43.60% |
-| amount-only | history >= 5 earlier payments | 174,446 | 884 | 0.027 | 1.81% | 0.34% | 19.00% |
-| amount-only | scams to confirmed-scam payees (+ all honest) | 173,999 | 70 | 0.002 | 0.00% | 0.00% | 17.62% |
-| amount-only | scams to other payees (+ all honest) | 174,753 | 824 | 0.026 | 1.94% | 0.36% | 19.38% |
-| logistic | scenario=impersonation (+ all honest) | 174,318 | 389 | 0.613 | 87.15% | 72.75% | 0.26% |
-| logistic | scenario=pull_trap (+ all honest) | 174,248 | 319 | 0.552 | 79.94% | 60.50% | 0.58% |
-| logistic | scenario=mule (+ all honest) | 174,115 | 186 | 0.701 | 90.32% | 71.51% | 0.26% |
-| logistic | persona=salaried | 48,366 | 270 | 0.818 | 87.78% | 72.22% | 0.21% |
-| logistic | persona=senior | 8,334 | 211 | 0.839 | 82.46% | 67.30% | 0.64% |
-| logistic | persona=shopkeeper | 89,381 | 189 | 0.604 | 87.83% | 64.02% | 0.34% |
-| logistic | persona=student | 28,742 | 224 | 0.778 | 82.59% | 67.41% | 0.43% |
-| logistic | history-poor (<5 earlier payments) | 377 | 10 | 0.780 | 90.00% | 60.00% | 0.82% |
-| logistic | history >= 5 earlier payments | 174,446 | 884 | 0.743 | 85.18% | 68.21% | 0.36% |
-| logistic | scams to confirmed-scam payees (+ all honest) | 173,999 | 70 | 1.000 | 100.00% | 100.00% | 0.00% |
-| logistic | scams to other payees (+ all honest) | 174,753 | 824 | 0.704 | 83.98% | 65.41% | 0.39% |
+| rules-only | scenario=impersonation (+ all honest) | 174,297 | 368 | 0.133 | 25.00% | 24.46% | 74.26% |
+| rules-only | scenario=pull_trap (+ all honest) | 174,248 | 319 | 0.005 | 2.19% | 1.57% | 76.49% |
+| rules-only | scenario=mule (+ all honest) | 174,131 | 202 | 0.298 | 30.69% | 29.70% | 63.75% |
+| rules-only | persona=salaried | 48,362 | 266 | 0.150 | 19.17% | 19.17% | 69.74% |
+| rules-only | persona=senior | 8,346 | 223 | 0.131 | 12.56% | 11.21% | 75.77% |
+| rules-only | persona=shopkeeper | 89,376 | 184 | 0.150 | 23.91% | 22.28% | 78.57% |
+| rules-only | persona=student | 28,734 | 216 | 0.169 | 17.59% | 17.59% | 70.76% |
+| rules-only | history-poor (<5 earlier payments) | 374 | 14 | 0.106 | 14.29% | 7.14% | 75.00% |
+| rules-only | history >= 5 earlier payments | 174,444 | 875 | 0.143 | 18.17% | 17.60% | 75.90% |
+| rules-only | scams to confirmed-scam payees (+ all honest) | 173,990 | 61 | 1.000 | 100.00% | 100.00% | 0.00% |
+| rules-only | scams to other payees (+ all honest) | 174,757 | 828 | 0.065 | 12.08% | 11.35% | 79.47% |
+| amount-only | scenario=impersonation (+ all honest) | 174,297 | 368 | 0.096 | 24.46% | 17.66% | 6.37% |
+| amount-only | scenario=pull_trap (+ all honest) | 174,248 | 319 | 0.006 | 0.00% | 0.00% | 26.78% |
+| amount-only | scenario=mule (+ all honest) | 174,131 | 202 | 0.005 | 0.00% | 0.00% | 21.48% |
+| amount-only | persona=salaried | 48,362 | 266 | 0.082 | 10.90% | 8.27% | 17.46% |
+| amount-only | persona=senior | 8,346 | 223 | 0.206 | 7.17% | 6.73% | 18.16% |
+| amount-only | persona=shopkeeper | 89,376 | 184 | 0.031 | 6.52% | 2.72% | 27.00% |
+| amount-only | persona=student | 28,734 | 216 | 0.099 | 15.28% | 10.65% | 14.87% |
+| amount-only | history-poor (<5 earlier payments) | 374 | 14 | 0.125 | 7.14% | 0.00% | 42.22% |
+| amount-only | history >= 5 earlier payments | 174,444 | 875 | 0.059 | 10.17% | 7.43% | 18.45% |
+| amount-only | scams to confirmed-scam payees (+ all honest) | 173,990 | 61 | 0.001 | 0.00% | 0.00% | 23.77% |
+| amount-only | scams to other payees (+ all honest) | 174,757 | 828 | 0.060 | 10.87% | 7.85% | 18.32% |
+| logistic | scenario=impersonation (+ all honest) | 174,297 | 368 | 0.645 | 88.86% | 75.27% | 0.24% |
+| logistic | scenario=pull_trap (+ all honest) | 174,248 | 319 | 0.499 | 78.06% | 57.37% | 0.69% |
+| logistic | scenario=mule (+ all honest) | 174,131 | 202 | 0.700 | 90.10% | 75.25% | 0.22% |
+| logistic | persona=salaried | 48,362 | 266 | 0.797 | 88.72% | 72.18% | 0.25% |
+| logistic | persona=senior | 8,346 | 223 | 0.770 | 84.30% | 66.82% | 1.22% |
+| logistic | persona=shopkeeper | 89,376 | 184 | 0.669 | 87.50% | 70.11% | 0.20% |
+| logistic | persona=student | 28,734 | 216 | 0.768 | 80.09% | 65.74% | 0.44% |
+| logistic | history-poor (<5 earlier payments) | 374 | 14 | 0.856 | 85.71% | 57.14% | 2.22% |
+| logistic | history >= 5 earlier payments | 174,444 | 875 | 0.740 | 85.26% | 69.03% | 0.35% |
+| logistic | scams to confirmed-scam payees (+ all honest) | 173,990 | 61 | 1.000 | 100.00% | 100.00% | 0.00% |
+| logistic | scams to other payees (+ all honest) | 174,757 | 828 | 0.706 | 84.18% | 66.55% | 0.41% |
 
 ## Overall, test split
 
 | baseline | PR-AUC | recall at 1% alerts | recall at 0.5% alerts | honest flagged for 80% recall |
 |---|---|---|---|---|
-| rules-only | 0.082 [0.068, 0.095] | 8.39% [7.01%, 9.67%] | 8.00% | 77.57% |
-| amount-only | 0.037 [0.034, 0.040] | 1.73% [0.97%, 2.32%] | 0.16% | 17.72% |
-| logistic | 0.709 [0.675, 0.741] | 77.10% [74.45%, 79.52%] | 53.65% | 0.57% |
+| rules-only | 0.121 [0.101, 0.143] | 14.95% [12.62%, 16.57%] | 14.24% | 75.53% |
+| amount-only | 0.057 [0.049, 0.067] | 6.26% [4.89%, 7.35%] | 4.07% | 16.36% |
+| logistic | 0.722 [0.694, 0.750] | 76.37% [73.81%, 78.62%] | 54.77% | 0.66% |
 
 ## Slices, test split
 
@@ -108,38 +108,38 @@ Recall uses the split-wide alert set; PR-AUC and honest-for-80% are computed wit
 
 | baseline | slice | rows | scams | PR-AUC | recall at 1% | recall at 0.5% | honest flagged for 80% recall |
 |---|---|---|---|---|---|---|---|
-| rules-only | scenario=impersonation (+ all honest) | 179,059 | 535 | 0.003 | 1.12% | 0.37% | 79.88% |
-| rules-only | scenario=pull_trap (+ all honest) | 178,959 | 435 | 0.010 | 1.38% | 1.38% | 80.50% |
-| rules-only | scenario=mule (+ all honest) | 178,829 | 305 | 0.306 | 31.15% | 30.82% | 72.11% |
-| rules-only | persona=salaried | 49,638 | 378 | 0.107 | 11.64% | 11.11% | 73.47% |
-| rules-only | persona=senior | 8,764 | 322 | 0.112 | 8.70% | 8.07% | 80.09% |
-| rules-only | persona=shopkeeper | 91,823 | 250 | 0.075 | 7.20% | 7.20% | 82.44% |
-| rules-only | persona=student | 29,574 | 325 | 0.060 | 5.23% | 4.92% | 77.38% |
-| rules-only | history-poor (<5 earlier payments) | 232 | 9 | 0.146 | 11.11% | 11.11% | 62.78% |
-| rules-only | history >= 5 earlier payments | 179,567 | 1,266 | 0.082 | 8.37% | 7.98% | 78.34% |
-| rules-only | scams to confirmed-scam payees (+ all honest) | 178,620 | 96 | 1.000 | 100.00% | 100.00% | 0.00% |
-| rules-only | scams to other payees (+ all honest) | 179,703 | 1,179 | 0.007 | 0.93% | 0.51% | 78.91% |
-| amount-only | scenario=impersonation (+ all honest) | 179,059 | 535 | 0.025 | 4.11% | 0.37% | 9.15% |
-| amount-only | scenario=pull_trap (+ all honest) | 178,959 | 435 | 0.009 | 0.00% | 0.00% | 21.88% |
-| amount-only | scenario=mule (+ all honest) | 178,829 | 305 | 0.007 | 0.00% | 0.00% | 20.95% |
-| amount-only | persona=salaried | 49,638 | 378 | 0.034 | 0.00% | 0.00% | 19.14% |
-| amount-only | persona=senior | 8,764 | 322 | 0.202 | 0.00% | 0.00% | 15.10% |
-| amount-only | persona=shopkeeper | 91,823 | 250 | 0.012 | 0.00% | 0.00% | 20.60% |
-| amount-only | persona=student | 29,574 | 325 | 0.067 | 6.77% | 0.62% | 14.76% |
-| amount-only | history-poor (<5 earlier payments) | 232 | 9 | 0.182 | 0.00% | 0.00% | 38.12% |
-| amount-only | history >= 5 earlier payments | 179,567 | 1,266 | 0.037 | 1.74% | 0.16% | 17.59% |
-| amount-only | scams to confirmed-scam payees (+ all honest) | 178,620 | 96 | 0.002 | 0.00% | 0.00% | 19.10% |
-| amount-only | scams to other payees (+ all honest) | 179,703 | 1,179 | 0.035 | 1.87% | 0.17% | 17.59% |
-| logistic | scenario=impersonation (+ all honest) | 179,059 | 535 | 0.539 | 80.19% | 55.33% | 0.44% |
-| logistic | scenario=pull_trap (+ all honest) | 178,959 | 435 | 0.468 | 70.11% | 45.06% | 1.16% |
-| logistic | scenario=mule (+ all honest) | 178,829 | 305 | 0.667 | 81.64% | 62.95% | 0.39% |
-| logistic | persona=salaried | 49,638 | 378 | 0.714 | 79.10% | 56.08% | 0.52% |
-| logistic | persona=senior | 8,764 | 322 | 0.837 | 76.40% | 58.07% | 0.97% |
-| logistic | persona=shopkeeper | 91,823 | 250 | 0.602 | 80.00% | 51.20% | 0.42% |
-| logistic | persona=student | 29,574 | 325 | 0.770 | 73.23% | 48.31% | 0.69% |
-| logistic | history-poor (<5 earlier payments) | 232 | 9 | 0.847 | 77.78% | 66.67% | 6.73% |
-| logistic | history >= 5 earlier payments | 179,567 | 1,266 | 0.708 | 77.09% | 53.55% | 0.57% |
-| logistic | scams to confirmed-scam payees (+ all honest) | 178,620 | 96 | 1.000 | 100.00% | 100.00% | 0.00% |
-| logistic | scams to other payees (+ all honest) | 179,703 | 1,179 | 0.662 | 75.23% | 49.87% | 0.69% |
+| rules-only | scenario=impersonation (+ all honest) | 179,057 | 533 | 0.073 | 16.70% | 15.95% | 75.18% |
+| rules-only | scenario=pull_trap (+ all honest) | 179,008 | 484 | 0.009 | 2.07% | 1.65% | 79.54% |
+| rules-only | scenario=mule (+ all honest) | 178,785 | 261 | 0.334 | 35.25% | 34.10% | 64.13% |
+| rules-only | persona=salaried | 49,626 | 366 | 0.140 | 17.49% | 16.12% | 77.94% |
+| rules-only | persona=senior | 8,753 | 311 | 0.149 | 12.86% | 12.22% | 77.96% |
+| rules-only | persona=shopkeeper | 91,839 | 266 | 0.076 | 15.79% | 15.41% | 74.12% |
+| rules-only | persona=student | 29,584 | 335 | 0.135 | 13.43% | 13.13% | 75.71% |
+| rules-only | history-poor (<5 earlier payments) | 233 | 10 | 0.234 | 20.00% | 20.00% | 82.51% |
+| rules-only | history >= 5 earlier payments | 179,569 | 1,268 | 0.120 | 14.91% | 14.20% | 78.10% |
+| rules-only | scams to confirmed-scam payees (+ all honest) | 178,617 | 93 | 0.979 | 100.00% | 100.00% | 0.00% |
+| rules-only | scams to other payees (+ all honest) | 179,709 | 1,185 | 0.040 | 8.27% | 7.51% | 77.61% |
+| amount-only | scenario=impersonation (+ all honest) | 179,057 | 533 | 0.072 | 15.01% | 9.76% | 9.07% |
+| amount-only | scenario=pull_trap (+ all honest) | 179,008 | 484 | 0.011 | 0.00% | 0.00% | 20.99% |
+| amount-only | scenario=mule (+ all honest) | 178,785 | 261 | 0.006 | 0.00% | 0.00% | 22.79% |
+| amount-only | persona=salaried | 49,626 | 366 | 0.061 | 6.56% | 4.92% | 19.68% |
+| amount-only | persona=senior | 8,753 | 311 | 0.255 | 5.14% | 4.50% | 12.59% |
+| amount-only | persona=shopkeeper | 91,839 | 266 | 0.017 | 3.38% | 1.50% | 23.31% |
+| amount-only | persona=student | 29,584 | 335 | 0.106 | 9.25% | 4.78% | 12.25% |
+| amount-only | history-poor (<5 earlier payments) | 233 | 10 | 0.250 | 10.00% | 0.00% | 8.97% |
+| amount-only | history >= 5 earlier payments | 179,569 | 1,268 | 0.057 | 6.23% | 4.10% | 16.37% |
+| amount-only | scams to confirmed-scam payees (+ all honest) | 178,617 | 93 | 0.002 | 0.00% | 0.00% | 22.35% |
+| amount-only | scams to other payees (+ all honest) | 179,709 | 1,185 | 0.057 | 6.75% | 4.39% | 15.70% |
+| logistic | scenario=impersonation (+ all honest) | 179,057 | 533 | 0.610 | 77.67% | 57.60% | 0.56% |
+| logistic | scenario=pull_trap (+ all honest) | 179,008 | 484 | 0.508 | 70.87% | 46.07% | 0.95% |
+| logistic | scenario=mule (+ all honest) | 178,785 | 261 | 0.680 | 83.91% | 65.13% | 0.35% |
+| logistic | persona=salaried | 49,626 | 366 | 0.747 | 77.60% | 54.92% | 0.49% |
+| logistic | persona=senior | 8,753 | 311 | 0.794 | 77.81% | 54.66% | 1.31% |
+| logistic | persona=shopkeeper | 91,839 | 266 | 0.629 | 78.20% | 52.63% | 0.48% |
+| logistic | persona=student | 29,584 | 335 | 0.769 | 72.24% | 56.42% | 0.70% |
+| logistic | history-poor (<5 earlier payments) | 233 | 10 | 0.836 | 80.00% | 60.00% | 2.24% |
+| logistic | history >= 5 earlier payments | 179,569 | 1,268 | 0.721 | 76.34% | 54.73% | 0.65% |
+| logistic | scams to confirmed-scam payees (+ all honest) | 178,617 | 93 | 1.000 | 100.00% | 100.00% | 0.00% |
+| logistic | scams to other payees (+ all honest) | 179,709 | 1,185 | 0.683 | 74.51% | 51.22% | 0.74% |
 
-Run time: 82 s.
+Run time: 103 s.

@@ -33,6 +33,7 @@ class Config:
     # Scams
     scenario_mix: tuple = (0.40, 0.35, 0.25)  # impersonation, pull_trap, mule
     mask_rate: float = 0.20  # chance a scam hides one signal
+    impersonation_high_value_share: float = 0.25  # impersonation scams with a log-uniform 25,000 to 100,000 amount
     scam_old_payee_share: float = 0.30  # impersonation/pull_trap payees with a 30 to 400 day old account
     mule_victims_per_mule: int = 5
     compromised_contact_share: float = 0.15  # scams paid to a contact the victim already paid twice

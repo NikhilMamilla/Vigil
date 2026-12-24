@@ -1,7 +1,7 @@
 """Reason truth derived from the 16 features with the show_if rules in contracts/reason_codes.json.
 
 Used for evaluating reasons instead of the generator's true_drivers. Feature names outside the 16
-(such as anomaly_score) are not referenced by any show_if today; an unknown feature raises KeyError.
+are not referenced by any show_if today; an unknown feature raises KeyError.
 """
 
 import operator

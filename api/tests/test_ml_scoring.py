@@ -73,8 +73,7 @@ def test_unknown_payer_uses_population_stats(ml_client):
     assert 0 <= risk <= 1
 
 
-@pytest.mark.parametrize("missing", ["model.json", "isolation_forest.joblib", "calibrator.json",
-                                     "population.json", "meta.json"])
+@pytest.mark.parametrize("missing", ["model.json", "calibrator.json", "population.json", "meta.json"])
 def test_startup_fails_naming_the_missing_file(tmp_path, monkeypatch, missing):
     monkeypatch.setenv("VIGIL_MODEL_DIR", "")  # load_engine may set it; restore it afterwards
     model_dir = tmp_path / "model"

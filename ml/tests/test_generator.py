@@ -201,3 +201,15 @@ def test_late_joiners_pay_nothing_before_joining(data, pay):
     assert users["join_day"].max() <= CFG.days - 10
     join_ts = CFG.start_epoch + pay["payer_id"].map(users["join_day"]).to_numpy() * DAY
     assert (pay["ts"] >= join_ts).all()
+
+
+def test_high_value_impersonation_share():
+    """About 25% of (non-compromised) impersonation scams draw 25,000 to 100,000 INR; nothing above 100,000."""
+    p = generate(Config(users=600, days=30, seed=5))["payments"]
+    p = p.sort_values("timestamp")
+    p["first"] = ~p.duplicated(["payer_id", "payee_id"])
+    imp = p[(p["scenario"] == "impersonation") & p["first"]]
+    high = imp["amount_inr"].between(25_000, 100_000)
+    assert len(imp) > 100
+    assert 0.15 <= high.mean() <= 0.45, high.mean()
+    assert imp["amount_inr"].max() <= 100_000

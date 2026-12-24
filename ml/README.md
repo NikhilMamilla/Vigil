@@ -38,6 +38,7 @@ Fixed values in `vigil_ml/generator/config.py` that keep honest and scam payment
 | `honest_young_person_share` | 0.12 | honest new person payees with a 1 to 30 day old account |
 | `scam_old_payee_share` | 0.30 | impersonation and pull_trap payees with a 30 to 400 day old account |
 | `honest_risk_band2_rate` | 0.003 | honest payees with risk band 2; honest band 3 is never drawn |
+| `impersonation_high_value_share` | 0.25 | non-compromised impersonation scams with a log-uniform 25,000 to 100,000 INR amount, overriding the other amount rules |
 
 ## Columns
 
@@ -82,9 +83,9 @@ python -m vigil_ml.train --data ml/data/raw --out ml/artifacts --report ml/repor
 ```
 
 - Splits by IST day: train 0-59, early stopping 60-66, calibration 67-74, test 75 onward (scored once, at the end).
-- An Isolation Forest (train rows, no labels) over `log_amount`, `amount_ratio_median`, `hour_deviation` and `payments_last_hour` gives `anomaly_score`, an extra model input. XGBoost is trained on the 16 features plus `anomaly_score` with a 12-config grid and early stopping on PR-AUC; isotonic or Platt calibration is chosen by Brier score.
-- `scorer.Scorer.load(dir).score(features)` returns `(risk, drivers)`: calibrated risk before rules, and XGBoost's exact TreeSHAP contributions (positive only, largest first). `anomaly_score` can be a driver; the API maps it to R03. Loading fails, naming the file, if any artifact is missing.
-- Committed artifacts in `ml/artifacts/`: `model.json` (XGBoost), `isolation_forest.joblib`, `calibrator.json`, `population.json`, `meta.json`. They depend on the exact numpy, scikit-learn and xgboost versions pinned in `requirements.txt`; `requirements-serve.txt` lists what serving needs. The joblib file is a pickle: only load artifacts from this repository.
+- XGBoost is trained on the 16 contract features with monotone constraints (`train.MONOTONE`: risk never falls as amount, call, first-payment, report, band, hour-deviation, pull or link signals rise, and never rises with payee age; `req_qr` and `payments_last_hour` are free), a 12-config grid and early stopping on PR-AUC; isotonic or Platt calibration is chosen by Brier score. v2 dropped the Isolation Forest: its `anomaly_score` added nothing measurable in v1.
+- `scorer.Scorer.load(dir).score(features)` returns `(risk, drivers)`: calibrated risk before rules, and XGBoost's exact TreeSHAP contributions (positive only, largest first). Loading fails, naming the file, if any artifact is missing.
+- Committed artifacts in `ml/artifacts/`: `model.json` (XGBoost), `calibrator.json`, `population.json`, `meta.json`. `model.json` depends on the exact numpy and xgboost versions pinned in `requirements.txt`; `requirements-serve.txt` lists what serving needs (no scikit-learn).
 - [reports/model.md](reports/model.md) has the test metrics, product view, slices, calibration, reason check, demo check and latency, measured on synthetic data.
 
 ## Tests

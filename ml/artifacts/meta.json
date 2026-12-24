@@ -1,5 +1,5 @@
 {
-  "version": "xgb-44587f1a0c",
+  "version": "xgb-d08d8d253f",
   "source": "synthetic",
   "features": [
     "payee_age_days",
@@ -35,47 +35,57 @@
     "payments_last_hour",
     "active_call",
     "call_minutes",
-    "high_value_new_payee",
-    "anomaly_score"
+    "high_value_new_payee"
   ],
-  "anomaly_inputs": [
-    "log_amount",
-    "amount_ratio_median",
-    "hour_deviation",
-    "payments_last_hour"
-  ],
+  "monotone_constraints": {
+    "payee_age_days": -1,
+    "is_first_payment_to_payee": 1,
+    "req_pull": 1,
+    "req_link": 1,
+    "req_qr": 0,
+    "payee_reports_30d": 1,
+    "payee_risk_band": 1,
+    "log_amount": 1,
+    "amount_ratio_median": 1,
+    "amount_ratio_p90": 1,
+    "amount_over_10k": 1,
+    "hour_deviation": 1,
+    "payments_last_hour": 0,
+    "active_call": 1,
+    "call_minutes": 1,
+    "high_value_new_payee": 1
+  },
   "libraries": {
     "numpy": "2.4.6",
-    "scikit-learn": "1.9.1",
     "xgboost": "3.2.0"
   },
   "splits": "IST day: train 0-59, early_stop 60-66, calibration 67-74, test 75+",
-  "train_rows": 654829,
-  "train_scams": 2878,
+  "train_rows": 654831,
+  "train_scams": 2880,
   "chosen": {
-    "max_depth": 3,
+    "max_depth": 5,
     "learning_rate": 0.05,
     "min_child_weight": 1,
-    "rounds": 926,
-    "pr_auc": 0.9247015518603284
+    "rounds": 493,
+    "pr_auc": 0.8959281568173844
   },
   "calibration": {
     "method": "sigmoid",
     "brier_2fold": {
-      "isotonic": 0.0011114475231541543,
-      "sigmoid": 0.0010963458917103708
+      "isotonic": 0.0013040312966932904,
+      "sigmoid": 0.0012858490808866918
     }
   },
   "metrics": {
     "source": "synthetic",
-    "test_rows": 179799,
-    "test_scams": 1275,
-    "test_base_rate": 0.007091251897952714,
-    "test_pr_auc": 0.9141973387455772,
-    "test_pr_auc_model_plus_rules": 0.9098692290850883,
-    "test_recall_at_1pct_alerts": 0.9145098039215687,
-    "test_brier_calibrated": 0.00158107269089669,
-    "test_honest_hold_or_block": 0.00043691604490152583,
+    "test_rows": 179802,
+    "test_scams": 1278,
+    "test_base_rate": 0.007107818600460507,
+    "test_pr_auc": 0.8720512272908097,
+    "test_pr_auc_model_plus_rules": 0.8607659975363912,
+    "test_recall_at_1pct_alerts": 0.863849765258216,
+    "test_brier_calibrated": 0.0020589749328792095,
+    "test_honest_hold_or_block": 0.0007562008469449486,
     "reason_check": 1.0
   }
 }
