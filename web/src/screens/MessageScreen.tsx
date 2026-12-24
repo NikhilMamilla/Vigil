@@ -28,13 +28,3 @@ export function UnreachableScreen({ onRetry }: { onRetry: () => void }) {
     </>
   )
 }
-
-export function DashboardPlaceholder() {
-  const t = useT()
-  return (
-    <>
-      <Heading focus={false}>{t('dashboardPlaceholder')}</Heading>
-      <a href="/">{t('backToApp')}</a>
-    </>
-  )
-}

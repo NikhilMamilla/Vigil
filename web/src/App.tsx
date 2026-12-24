@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import * as api from './api'
 import { LangContext, LANGUAGES, STRINGS, translate, type Key } from './i18n'
 import { emptyForm, istTimestamp, parseAmount, parseMinutes, rupees, screenForTier, type Form } from './payment'
-import { DashboardPlaceholder, DoneScreen, UnreachableScreen, type Ending } from './screens/MessageScreen'
+import { DashboardScreen } from './screens/DashboardScreen'
+import { DoneScreen, UnreachableScreen, type Ending } from './screens/MessageScreen'
 import { PayScreen } from './screens/PayScreen'
 import { PersonaScreen } from './screens/PersonaScreen'
 import { PinScreen } from './screens/PinScreen'
@@ -42,7 +43,7 @@ export function App() {
           </select>
         </label>
       </header>
-      <main>{isDashboard ? <DashboardPlaceholder /> : <PaymentFlow lang={lang} />}</main>
+      <main>{isDashboard ? <DashboardScreen /> : <PaymentFlow lang={lang} />}</main>
       <footer>{translate(lang, 'demoNote')}</footer>
     </LangContext.Provider>
   )

@@ -38,6 +38,43 @@ export interface ScoreResponse {
   latency_ms: number
 }
 
+export interface Summary {
+  payments_scored: number
+  tiers: Record<Tier, number>
+  cancelled: number
+  continued: number
+  reported: number
+  avg_latency_ms: number
+  p95_latency_ms: number
+}
+
+export interface Hold {
+  request_id: string
+  timestamp: string
+  payer_id: string
+  payee_id: string
+  amount_inr: number
+  risk: number
+  tier: 'hold' | 'block'
+  reason_codes: string[]
+  outcome: null | 'cancelled' | 'continued'
+  reported: boolean
+}
+
+export interface FlaggedPayee {
+  payee_id: string
+  reports_30d: number
+  risk_band: 0 | 1 | 2 | 3
+  confirmed_scam: boolean
+}
+
+export interface Dashboard {
+  summary: Summary
+  holds: Hold[]
+  payees: FlaggedPayee[]
+  labels: Record<string, string>
+}
+
 /** not_found is a 404 and conflict is a 409: expected answers, not failures. */
 export type FeedbackResult = 'ok' | 'already_recorded' | 'not_found' | 'conflict'
 
@@ -96,3 +133,15 @@ export async function sendFeedback(request_id: string, outcome: Outcome): Promis
 }
 
 export const resetDemo = () => call<{ status: 'ok' }>('/v1/demo/reset', undefined, { method: 'POST' })
+
+/** The dashboard endpoints return only payee ids, so the labels come from the persona list. */
+export async function fetchDashboard(): Promise<Dashboard> {
+  const [summary, { holds }, { payees }, personas] = await Promise.all([
+    call<Summary>('/v1/dashboard/summary?window_hours=24'),
+    call<{ holds: Hold[] }>('/v1/dashboard/holds?limit=50'),
+    call<{ payees: FlaggedPayee[] }>('/v1/dashboard/payees/flagged'),
+    fetchPersonas(),
+  ])
+  const labels = Object.fromEntries(personas.flatMap((p) => p.payees.map((q) => [q.payee_id, q.label])))
+  return { summary, holds, payees, labels }
+}
