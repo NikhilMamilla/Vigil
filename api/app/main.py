@@ -64,6 +64,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         user = state.user_state(db, body.payer_id, body.payee_id, body.timestamp)
         payee = state.payee_state(db, body.payee_id, body.timestamp)
         features = engine.build_features(payment, user, payee)
+        # The model reads 32-bit floats: a larger number becomes infinite and cannot be scored.
+        features = {name: min(value, 1e12) for name, value in features.items()}
         model_risk, drivers = engine.scorer.score(features)
         ruled = engine.apply_rules(features, payee, model_risk)
         risk, tier = tiering.decide(ruled.risk, ruled.tier_floor, ruled.rule_hits)

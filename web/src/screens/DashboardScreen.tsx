@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import contract from '../../../contracts/reason_codes.json'
 import * as api from '../api'
 import { Badge, TierBadge, type Tone } from '../Badge'
 import { useT, type Key } from '../i18n'
@@ -9,6 +10,8 @@ import { Heading } from './Heading'
 import { UnreachableScreen } from './MessageScreen'
 import { WakeScreen } from './WakeScreen'
 
+/** The API returns only codes here. The contract has their sentences, so far in English. */
+const REASON: Record<string, string> = Object.fromEntries(contract.codes.map((c) => [c.code, c.en]))
 const TIERS: api.Tier[] = ['allow', 'nudge', 'hold', 'block']
 type Look = [Key, IconName, Tone]
 const BANDS: Look[] = [
@@ -107,7 +110,15 @@ export function DashboardScreen() {
               payee(h.payee_id),
               rupees(h.amount_inr),
               <TierBadge tier={h.tier} />,
-              h.reason_codes.join(', ') || t('dashNone'),
+              h.reason_codes.length ? (
+                <ul className="reason-list" lang="en">
+                  {h.reason_codes.map((code) => (
+                    <li key={code}>{REASON[code] ?? code}</li>
+                  ))}
+                </ul>
+              ) : (
+                t('dashNone')
+              ),
               badge(OUTCOMES[h.outcome ?? 'pending']),
               yesNo(h.reported),
             ],
@@ -171,7 +182,7 @@ function Table({ labelledBy, empty, columns, numeric, rows }: TableProps) {
             <tr key={row.id}>
               {row.cells.map((cell, i) => (
                 <td key={columns[i]} className={align(i)}>
-                  <span>{cell}</span>
+                  <div>{cell}</div>
                 </td>
               ))}
             </tr>

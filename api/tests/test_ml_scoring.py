@@ -81,3 +81,9 @@ def test_startup_fails_naming_the_missing_file(tmp_path, monkeypatch, missing):
     (model_dir / missing).unlink()
     with pytest.raises(RuntimeError, match=missing.replace(".", r"\.")):
         create_app(ml_settings(tmp_path, model_dir))
+
+
+@pytest.mark.parametrize("huge", [{"amount_inr": 1e308}, {"amount_inr": 1e100}, {"active_call": True, "call_minutes": 1e308}])
+def test_a_huge_but_valid_number_is_scored(ml_client, huge):
+    # The contract sets no maximum, but the model reads 32-bit floats, where these are infinite.
+    assert score(ml_client, new_hold(**huge))[0] == "hold"

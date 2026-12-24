@@ -14,5 +14,5 @@
 - Rebase on `main` before opening a PR. Nikhil merges to `main`. Never force-push `main`.
 
 ## Toolchain and honesty
-- Python 3.11, Node 20.
+- Python 3.11, Node 22.
 - Any metric is labelled "measured on synthetic data".

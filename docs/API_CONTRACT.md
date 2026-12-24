@@ -14,7 +14,7 @@ JSON over HTTP. The endpoints are implemented in `api/`, with the scorer from `m
 ## GET /v1/health
 
 ```json
-{"status": "ok", "model_version": "xgb-44587f1a0c", "scorer": "ml"}
+{"status": "ok", "model_version": "xgb-d08d8d253f", "scorer": "ml"}
 ```
 
 `scorer` is an additive field: `ml` or `stub` (STUB: a placeholder scorer, not a trained model).
