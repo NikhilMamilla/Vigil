@@ -92,6 +92,9 @@ def _scenario(cfg, rng, users, taken, n, name):
     mask_amount = mask & ~mask_call
     call, minutes = call & ~mask_call, np.where(mask_call, 0.0, minutes)
     amount = np.maximum(1.0, np.round(np.where(mask_amount, med * 1.5, amount)))
+    if name == "impersonation":  # high-value share: log-uniform 25,000 to 100,000, overriding the rules above
+        high = rng.random(n) < cfg.impersonation_high_value_share
+        amount = np.where(high, np.round(np.exp(rng.uniform(np.log(25_000), np.log(100_000), n))), amount)
 
     if name == "mule":
         payees = pd.DataFrame({"payee_id": mule_ids, "kind": "mule", "created_ts": mule_created})
