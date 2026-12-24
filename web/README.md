@@ -7,7 +7,7 @@ Owner: Nikhil. Vigil demo payment app (React, TypeScript, Vite). It calls the AP
 - **PIN step:** a confirmation screen. The app never has a PIN or password field.
 - **Call state:** a switch on the form, because phones restrict apps from reading it.
 - **Scores:** the API runs a STUB scorer (hand-picked weights) until the real model is integrated. All data is synthetic.
-- **Dashboard:** `/dashboard` is a placeholder.
+- **Dashboard:** `/dashboard` shows what the API recorded for demo payments. It refreshes only when you press Refresh.
 
 ## Run (Windows, PowerShell)
 

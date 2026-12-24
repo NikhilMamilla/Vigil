@@ -12,6 +12,7 @@ vi.mock('./api', async (original) => ({
   scorePayment: vi.fn(),
   sendFeedback: vi.fn(),
   resetDemo: vi.fn(),
+  fetchDashboard: vi.fn(),
 }))
 const mocked = vi.mocked(api)
 
@@ -462,7 +463,7 @@ describe('feedback', () => {
   })
 })
 
-describe('service, language and dashboard', () => {
+describe('service and language', () => {
   it('shows the retry screen when the API is unreachable, then recovers', async () => {
     mocked.fetchPersonas.mockRejectedValueOnce(unreachable())
     await act(async () => void render(<App />))
@@ -500,12 +501,122 @@ describe('service, language and dashboard', () => {
     expect(heading().textContent).toBe(en.payTitle)
     expect(document.documentElement.lang).toBe('en')
   })
+})
 
-  it('serves a marked placeholder at /dashboard', async () => {
+const HOLD: api.Hold = {
+  request_id: 'req-1', timestamp: '2026-12-22T21:15:00+05:30', payer_id: 'payer_demo_1', payee_id: 'payee_new_1',
+  amount_inr: 25000, risk: 0.82, tier: 'hold', reason_codes: ['R02', 'R01'], outcome: null, reported: false,
+}
+const DASHBOARD: api.Dashboard = {
+  summary: {
+    payments_scored: 120, tiers: { allow: 90, nudge: 15, hold: 12, block: 3 },
+    cancelled: 9, continued: 80, reported: 2, avg_latency_ms: 38.5, p95_latency_ms: 71,
+  },
+  holds: [
+    HOLD,
+    { ...HOLD, request_id: 'req-2', payee_id: 'payee_mule_1', amount_inr: 2000, tier: 'block', reason_codes: [], outcome: 'cancelled', reported: true },
+    { ...HOLD, request_id: 'req-3', payee_id: 'payee_mule_9', outcome: 'continued' },
+  ],
+  payees: [{ payee_id: 'payee_mule_1', reports_30d: 4, risk_band: 2, confirmed_scam: true }],
+  labels: Object.fromEntries(PERSONA.payees.map((p) => [p.payee_id, p.label])),
+}
+const EMPTY: api.Dashboard = {
+  summary: {
+    payments_scored: 0, tiers: { allow: 0, nudge: 0, hold: 0, block: 0 },
+    cancelled: 0, continued: 0, reported: 0, avg_latency_ms: 0, p95_latency_ms: 0,
+  },
+  holds: [], payees: [], labels: {},
+}
+
+describe('dashboard', () => {
+  async function openDashboard() {
     window.history.replaceState(null, '', '/dashboard')
     await act(async () => void render(<App />))
-    expect(heading().textContent).toBe('Dashboard: coming from the next task')
-    expect(screen.getByRole('combobox', { name: en.language })).toBeTruthy()
+  }
+  const rowsOf = (name: string) =>
+    within(screen.getByRole('table', { name })).getAllByRole('row').slice(1)
+      .map((row) => within(row).getAllByRole('cell').map((cell) => cell.lastElementChild!.textContent))
+  const figure = (name: string) =>
+    screen.getAllByRole('term').find((term) => term.textContent === name)!.nextElementSibling!.textContent
+
+  beforeEach(() => void mocked.fetchDashboard.mockResolvedValue(DASHBOARD))
+
+  it('shows the summary, labelled as demo data', async () => {
+    await openDashboard()
+    expect(heading().textContent).toBe(en.dashTitle)
+    expect(screen.getByText(en.dashDemo).textContent).toMatch(/^Demo data/)
+    expect([en.dashScored, en.tier_allow, en.tier_nudge, en.tier_hold, en.tier_block].map(figure))
+      .toEqual(['120', '90', '15', '12', '3'])
+    expect([en.outcome_cancelled, en.outcome_continued, en.dashReported, en.dashAvgLatency, en.dashP95Latency].map(figure))
+      .toEqual(['9', '80', '2', '38.5 ms', '71 ms'])
     expect(mocked.fetchPersonas).not.toHaveBeenCalled()
+  })
+
+  it('shows outcome and reported separately, in IST and rupees', async () => {
+    await openDashboard()
+    const rows = rowsOf(en.dashHolds)
+    expect(rows[0][0]).toMatch(/^22 Dec 2026, 0?9:15.pm IST$/i)
+    expect(rows.map((r) => r.slice(1))).toEqual([
+      ['New contact', '₹25,000', en.tier_hold, 'R02, R01', en.outcome_pending, 'No'],
+      ['Quick Refund Desk', '₹2,000', en.tier_block, en.dashNone, en.outcome_cancelled, 'Yes'],
+      [en.dashUnknownPayee, '₹25,000', en.tier_hold, 'R02, R01', en.outcome_continued, 'No'],
+    ])
+    expect(rowsOf(en.dashFlagged)).toEqual([['Quick Refund Desk', '4', en.band_2, 'Yes']])
+  })
+
+  it('never shows payee ids or internal kinds', async () => {
+    await openDashboard()
+    expect(document.body.innerHTML).not.toMatch(/mule|honest|payee_|payer_/i)
+  })
+
+  it('explains an empty dashboard', async () => {
+    mocked.fetchDashboard.mockResolvedValue(EMPTY)
+    await openDashboard()
+    for (const text of [en.dashNoPayments, en.dashNoHolds, en.dashNoFlagged]) expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('waits for a sleeping service, then loads', async () => {
+    let wake = () => {}
+    mocked.fetchHealth.mockReturnValue(new Promise((resolve) => (wake = resolve)))
+    let answer = (_: api.Dashboard) => {}
+    mocked.fetchDashboard.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await openDashboard()
+    expect(heading().textContent).toBe(en.wakeTitle)
+    expect(mocked.fetchDashboard).not.toHaveBeenCalled()
+    await act(async () => wake())
+    expect(screen.getByRole('status').textContent).toBe(en.loading)
+    await act(async () => answer(DASHBOARD))
+    expect(heading().textContent).toBe(en.dashTitle)
+  })
+
+  it('shows the error screen and recovers on retry', async () => {
+    mocked.fetchDashboard.mockRejectedValueOnce(unreachable())
+    await openDashboard()
+    expect(heading().textContent).toBe(en.unreachableTitle)
+    await click(en.retry)
+    expect(heading().textContent).toBe(en.dashTitle)
+    expect(mocked.fetchHealth).toHaveBeenCalledTimes(2)
+  })
+
+  it('refreshes only on request, ignoring a second press while loading', async () => {
+    await openDashboard()
+    await pass(60_000)
+    expect(mocked.fetchDashboard).toHaveBeenCalledTimes(1)
+    let answer = (_: api.Dashboard) => {}
+    mocked.fetchDashboard.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await click(en.refresh)
+    await click(en.refresh)
+    expect(mocked.fetchDashboard).toHaveBeenCalledTimes(2)
+    expect(rowsOf(en.dashHolds)).toHaveLength(3) // old rows stay visible while loading
+    await act(async () => answer({ ...DASHBOARD, holds: [HOLD] }))
+    expect(rowsOf(en.dashHolds)).toHaveLength(1)
+  })
+
+  it('has Hindi text', async () => {
+    await openDashboard()
+    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
+    expect(heading().textContent).toBe(hi.dashTitle)
+    expect(rowsOf(hi.dashHolds)[0]).toContain(hi.outcome_pending)
   })
 })

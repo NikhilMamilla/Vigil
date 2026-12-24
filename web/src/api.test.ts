@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, fetchHealth, fetchPersonas, resetDemo, scorePayment, sendFeedback, TIMEOUT_MS, type ScoreRequest } from './api'
+import { ApiError, fetchDashboard, fetchHealth, fetchPersonas, resetDemo, scorePayment, sendFeedback, TIMEOUT_MS, type ScoreRequest } from './api'
 
 const fetchMock = vi.fn()
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status })
@@ -73,6 +73,18 @@ describe('API client', () => {
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/v1\/health$/)
     expect(fetchMock.mock.calls[0][1].method).toBe('GET')
     expect(fetchMock.mock.calls[0][1].body).toBeUndefined()
+  })
+
+  it('builds the dashboard from the contract endpoints and drops the payee kind', async () => {
+    const summary = { payments_scored: 1 }
+    const replies: Record<string, unknown> = {
+      '/v1/dashboard/summary?window_hours=24': summary,
+      '/v1/dashboard/holds?limit=50': { holds: [] },
+      '/v1/dashboard/payees/flagged': { payees: [] },
+      '/v1/demo/personas': { personas: [{ payer_id: 'p', name: 'A', payees: [{ payee_id: 'q', label: 'Q', kind: 'mule' }] }] },
+    }
+    fetchMock.mockImplementation(async (url: string) => reply(200, replies[url.slice(url.indexOf('/v1'))]))
+    expect(await fetchDashboard()).toEqual({ summary, holds: [], payees: [], labels: { q: 'Q' } })
   })
 
   it('resets with a POST and no body', async () => {

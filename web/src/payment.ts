@@ -36,6 +36,10 @@ export function parseMinutes(text: string): number | null {
 export const istTimestamp = (now = Date.now()) =>
   new Date(now + 5.5 * 3600_000).toISOString().slice(0, 19) + '+05:30'
 
+/** An API timestamp shown in Indian time, for example "24 Dec 2026, 07:05 pm IST". */
+export const istTime = (iso: string) =>
+  new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(iso)) + ' IST'
+
 export const rupees = (amount: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(amount)
 
