@@ -1,6 +1,6 @@
 # Architecture
 
-Contract v1.3. `api/` serves the trained model from `ml/` (measured on synthetic data), and `web/` has the demo payment app and dashboard. A STUB scorer remains in `api/` for development without the model.
+Contract v1.4. `api/` serves the trained model from `ml/` (measured on synthetic data), and `web/` has the demo payment app and dashboard. A STUB scorer remains in `api/` for development without the model.
 
 ## Parts
 1. **Demo app** (`web/`): a mock UPI payment screen that asks for a score before the PIN step, plus a dashboard.
@@ -45,7 +45,7 @@ vigil_ml.scorer.Scorer.load(dir).score(features) -> (risk, drivers)
 - `confirmed_scam` is true at 3 or more distinct reporters in that window, or risk band 3.
 - A payer with fewer than 5 payments uses the population values in `population.json` inside the artifact directory (VIGIL_MODEL_DIR, default ml/artifacts) (keys `median_amount`, `p90_amount`, `usual_hour`, computed from the training split). A missing file is a hard error. The model files live in the same directory.
 - `rule_hits` holds rule ids and `forced_reasons` holds reason codes, both as defined in `contracts/tiers.json`.
-- `drivers` is a list of `{feature, contribution}` (SHAP). The API maps each feature to a reason code using `contracts/reason_codes.json`, adds the `anomaly_score` contribution to R03, and fills the template in the requested language. Feature names and order are fixed by `contracts/features.json`.
+- `drivers` is a list of `{feature, contribution}` (SHAP). The API maps each feature to a reason code using `contracts/reason_codes.json`, and fills the template in the requested language. Feature names and order are fixed by `contracts/features.json`.
 
 ## Integration notes
 

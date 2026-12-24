@@ -37,19 +37,14 @@ def test_link_also_shows_r09():
     assert explain.shows("R09", features(req_link=1))
 
 
-def test_every_contract_feature_and_anomaly_score_has_a_code():
-    assert set(explain.CODE_OF_FEATURE) == {*FEATURES, "anomaly_score"}
+def test_every_contract_feature_has_a_code():
+    assert set(explain.CODE_OF_FEATURE) == set(FEATURES)
 
 
 def test_driver_contributions_are_summed_per_code():
     f = features(active_call=1, req_pull=1)
     # R05 = 0.2 + 0.2 beats R02 = 0.3 only if its two features are summed.
     assert codes(f, drivers(req_pull=0.3, active_call=0.2, call_minutes=0.2), [], "hold", "en") == ["R05", "R02"]
-
-
-def test_anomaly_score_counts_toward_r03():
-    f = features(amount_ratio_median=5)
-    assert codes(f, drivers(anomaly_score=0.1), [], "hold", "en") == ["R03"]
 
 
 def test_untrue_and_non_positive_drivers_are_dropped():

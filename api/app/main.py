@@ -1,4 +1,4 @@
-"""FastAPI application for contract v1.3. Run with: uvicorn app.main:create_app --factory"""
+"""FastAPI application for contract v1.4. Run with: uvicorn app.main:create_app --factory"""
 
 import uuid
 from contextlib import asynccontextmanager
@@ -42,7 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         database.dispose()
 
-    app = FastAPI(title="Vigil API", version="1.3", lifespan=lifespan)
+    app = FastAPI(title="Vigil API", version="1.4", lifespan=lifespan)
     app.state.sessions = sessions
     app.add_middleware(CORSMiddleware, allow_origins=settings.origins,
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
