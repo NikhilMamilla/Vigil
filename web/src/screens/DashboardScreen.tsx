@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import * as api from '../api'
+import { Badge, TierBadge, type Tone } from '../Badge'
 import { useT, type Key } from '../i18n'
+import type { IconName } from '../Icons'
 import { istTime, rupees } from '../payment'
 import { useKeepAlive, wakeService } from '../wake'
 import { Heading } from './Heading'
@@ -8,7 +10,18 @@ import { UnreachableScreen } from './MessageScreen'
 import { WakeScreen } from './WakeScreen'
 
 const TIERS: api.Tier[] = ['allow', 'nudge', 'hold', 'block']
-const BANDS: Key[] = ['band_0', 'band_1', 'band_2', 'band_3']
+type Look = [Key, IconName, Tone]
+const BANDS: Look[] = [
+  ['band_0', 'shield-check', 'plain'],
+  ['band_1', 'info', 'plain'],
+  ['band_2', 'triangle-alert', 'stop'],
+  ['band_3', 'octagon-alert', 'stop'],
+]
+const OUTCOMES: Record<'cancelled' | 'continued' | 'pending', Look> = {
+  cancelled: ['outcome_cancelled', 'x', 'plain'],
+  continued: ['outcome_continued', 'check', 'plain'],
+  pending: ['outcome_pending', 'clock', 'plain'],
+}
 
 export function DashboardScreen() {
   const t = useT()
@@ -39,22 +52,25 @@ export function DashboardScreen() {
   const { summary, holds, payees, labels } = loaded.data
   // Raw payee ids can reveal the internal kind, so an unknown payee is never shown by id.
   const payee = (id: string) => labels[id] ?? t('dashUnknownPayee')
-  const yesNo = (value: boolean) => t(value ? 'yes' : 'no')
+  const badge = ([word, icon, tone]: Look) => (
+    <Badge icon={icon} tone={tone}>
+      {t(word)}
+    </Badge>
+  )
+  const yesNo = (value: boolean) => badge(value ? ['yes', 'check', 'plain'] : ['no', 'x', 'plain'])
   const busy = state === 'loading'
 
   return (
     <div className="dashboard">
-      <div className="row dash-head">
-        <div>
-          <Heading>{t('dashTitle')}</Heading>
-          <p>{t('dashDemo')}</p>
-        </div>
+      <Heading>{t('dashTitle')}</Heading>
+      <p>{t('dashDemo')}</p>
+      <div className="refresh">
         {/* aria-disabled, not disabled, so the button keeps keyboard focus during a refresh. */}
         <button className="primary" aria-disabled={busy} onClick={() => void (busy || load(false))}>
           {t('refresh')}
         </button>
+        <p role="status">{busy ? t('loading') : t('dashUpdated', { time: loaded.at })}</p>
       </div>
-      <p role="status">{busy ? t('loading') : t('dashUpdated', { time: loaded.at })}</p>
 
       <section>
         <h2>{t('dashSummary')}</h2>
@@ -80,6 +96,7 @@ export function DashboardScreen() {
         <Table
           labelledBy="dash-holds"
           empty={t('dashNoHolds')}
+          numeric={2}
           columns={[
             t('dashTime'), t('dashPayee'), t('dashAmount'), t('dashDecision'), t('dashReasons'), t('dashOutcome'), t('dashReported'),
           ]}
@@ -89,9 +106,9 @@ export function DashboardScreen() {
               istTime(h.timestamp),
               payee(h.payee_id),
               rupees(h.amount_inr),
-              <strong>{t(`tier_${h.tier}`)}</strong>,
+              <TierBadge tier={h.tier} />,
               h.reason_codes.join(', ') || t('dashNone'),
-              t(h.outcome ? `outcome_${h.outcome}` : 'outcome_pending'),
+              badge(OUTCOMES[h.outcome ?? 'pending']),
               yesNo(h.reported),
             ],
           }))}
@@ -103,14 +120,14 @@ export function DashboardScreen() {
         <Table
           labelledBy="dash-flagged"
           empty={t('dashNoFlagged')}
+          numeric={1}
           columns={[t('dashPayee'), t('dashReports30'), t('dashBand'), t('dashConfirmed')]}
           rows={payees.map((p) => ({
             id: p.payee_id,
-            cells: [payee(p.payee_id), p.reports_30d, t(BANDS[p.risk_band]), yesNo(p.confirmed_scam)],
+            cells: [payee(p.payee_id), p.reports_30d, badge(BANDS[p.risk_band]), yesNo(p.confirmed_scam)],
           }))}
         />
       </section>
-      <a href="/">{t('backToApp')}</a>
     </div>
   )
 }
@@ -128,37 +145,39 @@ interface TableProps {
   labelledBy: string
   empty: string
   columns: string[]
+  /** Index of the column that holds numbers. */
+  numeric: number
   rows: { id: string; cells: ReactNode[] }[]
 }
 
-/** Rows stack on narrow screens. The explicit roles keep it a table for screen readers there. */
-function Table({ labelledBy, empty, columns, rows }: TableProps) {
+/** Scrolls sideways on narrow screens. It can take focus so that the arrow keys scroll it. */
+function Table({ labelledBy, empty, columns, numeric, rows }: TableProps) {
   if (!rows.length) return <p>{empty}</p>
+  const align = (i: number) => (i === numeric ? 'number' : undefined)
   return (
-    <table role="table" aria-labelledby={labelledBy}>
-      <thead role="rowgroup">
-        <tr role="row">
-          {columns.map((name) => (
-            <th key={name} role="columnheader" scope="col">
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {rows.map((row) => (
-          <tr key={row.id} role="row">
-            {row.cells.map((cell, i) => (
-              <td key={columns[i]} role="cell">
-                <span className="cell-name" aria-hidden="true">
-                  {columns[i]}
-                </span>
-                <span>{cell}</span>
-              </td>
+    <div className="table-scroll" role="region" aria-labelledby={labelledBy} tabIndex={0}>
+      <table aria-labelledby={labelledBy}>
+        <thead>
+          <tr>
+            {columns.map((name, i) => (
+              <th key={name} scope="col" className={align(i)}>
+                {name}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              {row.cells.map((cell, i) => (
+                <td key={columns[i]} className={align(i)}>
+                  <span>{cell}</span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

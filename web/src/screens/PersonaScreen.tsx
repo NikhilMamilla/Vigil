@@ -8,13 +8,13 @@ export function PersonaScreen({ personas, onChoose }: { personas: Persona[]; onC
     <>
       <Heading>{t('personaTitle')}</Heading>
       <p>{personas.length ? t('personaHelp') : t('personaEmpty')}</p>
-      <ul className="stack plain">
+      <ol className="ruled contents">
         {personas.map((p) => (
           <li key={p.payer_id}>
             <button onClick={() => onChoose(p)}>{p.name}</button>
           </li>
         ))}
-      </ul>
+      </ol>
     </>
   )
 }
