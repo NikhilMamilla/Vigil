@@ -17,6 +17,9 @@ PREDICATES = {
     "R_FLOOR_PULL_NEW_HIGH": lambda f, p: bool(
         (f["req_pull"] or f["req_link"]) and f["is_first_payment_to_payee"] and f["amount_over_10k"]
     ),
+    "R_FLOOR_CALL_NEW_HIGH": lambda f, p: bool(
+        f["active_call"] and f["is_first_payment_to_payee"] and f["amount_over_10k"]
+    ),
 }
 _unknown = {r["id"] for r in TIERS["rules"]} - set(PREDICATES)
 if _unknown:

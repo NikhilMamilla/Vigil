@@ -1,5 +1,5 @@
 {
-  "version": "1.2",
+  "version": "1.3",
   "note": "A code is shown only if its show_if holds on the actual feature values. The anomaly_score contribution is added to R03.",
   "codes": [
     {"code": "R01", "show_if": {"all": [{"feature": "is_first_payment_to_payee", "op": "==", "value": 1}]}, "features": ["payee_age_days", "is_first_payment_to_payee"], "en": "You are paying this payee for the first time.", "hi": "", "te": ""},

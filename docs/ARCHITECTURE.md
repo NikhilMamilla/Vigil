@@ -1,6 +1,6 @@
 # Architecture
 
-Contract v1.2. `api/` is implemented with a STUB scorer; `web/` has the demo payment app, with the dashboard still a placeholder. `ml/` is not implemented yet.
+Contract v1.3. `api/` currently runs with a STUB scorer, `web/` has the demo payment app and dashboard, and `ml/` has the trained model and scorer (measured on synthetic data), not yet served by the API.
 
 ## Parts
 1. **Demo app** (`web/`): a mock UPI payment screen that asks for a score before the PIN step, plus a dashboard.
@@ -12,7 +12,7 @@ Contract v1.2. `api/` is implemented with a STUB scorer; `web/` has the demo pay
 1. The app sends `POST /v1/score` before asking for the PIN.
 2. The API loads user and payee state and calls `build_features`.
 3. The API calls `Scorer.score`, then `apply_rules` on the resulting risk.
-4. The tier is the higher of the risk threshold tier and the rule floor. A model score alone never goes above `hold`; only the confirmed-scam rule produces `block`. A rule's risk floor raises the returned risk to max(model risk, floor): 0.90 for the block rule, 0.60 for the pull or link rule.
+4. The tier is the higher of the risk threshold tier and the rule floor. A model score alone never goes above `hold`; only the confirmed-scam rule produces `block`. A rule's risk floor raises the returned risk to max(model risk, floor): 0.90 for the block rule, 0.60 for the two hold rules (a pull or link request, or an active call, each with a first payment of INR 10,000 or more to a payee).
 5. Reasons are the rules' forced reasons first, then codes from the model drivers. Each must pass its `show_if`; duplicates are dropped and the list is capped by `max_reasons` for the tier.
 6. The app shows the result. Feedback (`cancelled`, `continued`, `reported`) updates the state.
 

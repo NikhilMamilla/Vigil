@@ -4,6 +4,7 @@ from conftest import new_hold, payload, today_at
 from app.config import Settings
 from app.models import Score
 from app.scoring.engine import load_engine
+from app.scoring.stub import apply_rules
 
 
 def test_health_reports_the_stub(client):
@@ -35,6 +36,20 @@ def test_large_pull_from_new_payee_is_held(client):
     assert body["risk"] >= 0.60
     assert (body["hold_seconds"], body["safe_action"]) == (60, "cancel")
     assert [r["code"] for r in body["reasons"]] == ["R02", "R01", "R10"]
+
+
+def test_large_first_payment_on_a_call_is_held(client):
+    body = client.post("/v1/score", json=new_hold(request_type="pay", active_call=True, call_minutes=0)).json()
+    assert (body["tier"], body["risk"] >= 0.60) == ("hold", True)
+    assert [r["code"] for r in body["reasons"]] == ["R05", "R01", "R10"]
+
+
+@pytest.mark.parametrize("off", [None, "active_call", "is_first_payment_to_payee", "amount_over_10k"])
+def test_stub_call_rule_needs_all_three_conditions(off):
+    on = {"active_call": 1, "is_first_payment_to_payee": 1, "amount_over_10k": 1, "req_pull": 0, "req_link": 0}
+    result = apply_rules(on | ({off: 0} if off else {}), {"confirmed_scam": False}, 0.0)
+    expected = ([], 0.0, None) if off else (["R_FLOOR_CALL_NEW_HIGH"], 0.60, "hold")
+    assert (result.rule_hits, result.risk, result.tier_floor) == expected
 
 
 def test_mule_payee_is_blocked_with_risk_at_least_090(client):
