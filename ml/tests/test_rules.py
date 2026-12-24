@@ -1,9 +1,9 @@
 from vigil_ml.rules import RuleResult, apply_rules
 
 
-def feats(rq="pay", first=1, over=1):
+def feats(rq="pay", first=1, over=1, call=0):
     return {"req_pull": int(rq == "pull"), "req_link": int(rq == "link"), "req_qr": int(rq == "qr"),
-            "is_first_payment_to_payee": first, "amount_over_10k": over}
+            "is_first_payment_to_payee": first, "amount_over_10k": over, "active_call": call}
 
 
 def test_no_rule_keeps_risk():
@@ -43,3 +43,11 @@ def test_both_rules_order():
     assert r.rule_hits == ["R_BLOCK_CONFIRMED_SCAM", "R_FLOOR_PULL_NEW_HIGH"]
     assert r.tier_floor == "block" and r.risk == 0.90
     assert r.forced_reasons == ["R04", "R08", "R02", "R09", "R01", "R10"]
+
+
+def test_call_floor_needs_call_new_payee_and_large_amount():
+    r = apply_rules(feats(call=1), {"confirmed_scam": False}, 0.05)
+    assert r.rule_hits == ["R_FLOOR_CALL_NEW_HIGH"] and r.tier_floor == "hold" and r.risk == 0.60
+    assert r.forced_reasons == ["R05", "R01", "R10"]
+    for f in (feats(), feats(call=1, first=0), feats(call=1, over=0)):
+        assert apply_rules(f, {"confirmed_scam": False}, 0.05).rule_hits == []
