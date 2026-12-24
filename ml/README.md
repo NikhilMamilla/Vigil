@@ -2,7 +2,7 @@
 
 Owner: Mukundh. The interface this package must expose is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
-Implemented so far: the synthetic payment-data generator (`vigil_ml.generator`), the feature builder (`vigil_ml.features`), the hard rules (`vigil_ml.rules`), population stats (`vigil_ml.population`) and the evaluation harness with baselines (`vigil_ml.eval`). The trained scorer (`vigil_ml.scorer`) is not implemented yet. All data is synthetic.
+Implemented so far: the synthetic payment-data generator (`vigil_ml.generator`), the feature builder (`vigil_ml.features`), the hard rules (`vigil_ml.rules`), population stats (`vigil_ml.population`) the evaluation harness with baselines (`vigil_ml.eval`), and the trained risk model with its serving scorer (`vigil_ml.train`, `vigil_ml.scorer`). All data is synthetic.
 
 ## Setup (Windows, Python 3.11)
 
@@ -74,6 +74,18 @@ python -m vigil_ml.eval.baselines --data ml/data/raw --out ml/reports/baselines.
 - `rules.apply_rules(features, payee_state, risk)` applies the two rules of `contracts/tiers.json`; rules only raise risk.
 - `population.json` (committed, in `ml/artifacts/`) holds the train-split fallback stats used for payers with fewer than 5 payments. The feature builder reads it from `VIGIL_MODEL_DIR` (default `ml/artifacts`) and fails if it is missing.
 - Split: days 0-59 train, 60-74 validation, 75 onward test, by IST calendar day. [reports/baselines.md](reports/baselines.md) has the baseline metrics, measured on synthetic data.
+
+## Risk model and scorer
+
+```
+python -m vigil_ml.train --data ml/data/raw --out ml/artifacts --report ml/reports/model.md
+```
+
+- Splits by IST day: train 0-59, early stopping 60-66, calibration 67-74, test 75 onward (scored once, at the end).
+- An Isolation Forest (train rows, no labels) over `log_amount`, `amount_ratio_median`, `hour_deviation` and `payments_last_hour` gives `anomaly_score`, an extra model input. XGBoost is trained on the 16 features plus `anomaly_score` with a 12-config grid and early stopping on PR-AUC; isotonic or Platt calibration is chosen by Brier score.
+- `scorer.Scorer.load(dir).score(features)` returns `(risk, drivers)`: calibrated risk before rules, and XGBoost's exact TreeSHAP contributions (positive only, largest first). `anomaly_score` can be a driver; the API maps it to R03. Loading fails, naming the file, if any artifact is missing.
+- Committed artifacts in `ml/artifacts/`: `model.json` (XGBoost), `isolation_forest.joblib`, `calibrator.json`, `population.json`, `meta.json`. They depend on the exact numpy, scikit-learn and xgboost versions pinned in `requirements.txt`; `requirements-serve.txt` lists what serving needs. The joblib file is a pickle: only load artifacts from this repository.
+- [reports/model.md](reports/model.md) has the test metrics, product view, slices, calibration, reason check, demo check and latency, measured on synthetic data.
 
 ## Tests
 

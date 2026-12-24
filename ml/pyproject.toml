@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vigil_ml"
 version = "0.1.0"
-description = "Vigil risk engine: synthetic data generator (more to follow)"
+description = "Vigil risk engine: synthetic data, features, rules and the risk model"
 requires-python = ">=3.11"
 dependencies = [
-    "numpy>=1.26,<3",
+    "numpy==2.4.6",
     "pandas>=2.1,<3",
     "pyarrow>=14,<20",
-    "scikit-learn>=1.4,<2",
+    "scikit-learn==1.9.1",
+    "xgboost==3.2.0",
 ]
 
 [tool.setuptools.packages.find]

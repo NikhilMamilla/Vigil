@@ -58,3 +58,14 @@ def bootstrap_ci(y, score, groups, n_boot: int = 200, seed: int = SEED) -> dict:
         return tuple(float(x) for x in np.nanpercentile(v, [2.5, 97.5]))
 
     return {"pr_auc": ci(aps), "recall_at_1pct": ci(recalls)}
+
+
+def recall_at_fpr(y, score, fpr: float, seed: int = SEED) -> float:
+    """Recall when flagging from the top until `fpr` of honest payments are flagged (no more)."""
+    y = np.asarray(y).astype(bool)
+    if not y.any() or y.all():
+        return float("nan")
+    ys = y[rank_order(score, seed)]
+    honest_seen = np.cumsum(~ys)
+    k = int(np.searchsorted(honest_seen, np.floor(fpr * (~y).sum()), side="right"))
+    return float(ys[:k].sum() / y.sum())
