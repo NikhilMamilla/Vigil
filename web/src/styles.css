@@ -920,6 +920,12 @@ td.number {
   font-family: var(--mono);
 }
 
+.reason-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

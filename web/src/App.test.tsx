@@ -534,6 +534,7 @@ const DASHBOARD: api.Dashboard = {
   payees: [{ payee_id: 'payee_mule_1', reports_30d: 4, risk_band: 2, confirmed_scam: true }],
   labels: Object.fromEntries(PERSONA.payees.map((p) => [p.payee_id, p.label])),
 }
+const PULL_AND_NEW = 'This asks you to pay money, not receive it.You are paying this payee for the first time.'
 const EMPTY: api.Dashboard = {
   summary: {
     payments_scored: 0, tiers: { allow: 0, nudge: 0, hold: 0, block: 0 },
@@ -571,11 +572,20 @@ describe('dashboard', () => {
     const rows = rowsOf(en.dashHolds)
     expect(rows[0][0]).toMatch(/^22 Dec 2026, 0?9:15.pm IST$/i)
     expect(rows.map((r) => r.slice(1))).toEqual([
-      ['New contact', '₹25,000', en.tier_hold, 'R02, R01', en.outcome_pending, 'No'],
+      ['New contact', '₹25,000', en.tier_hold, PULL_AND_NEW, en.outcome_pending, 'No'],
       ['Quick Refund Desk', '₹2,000', en.tier_block, en.dashNone, en.outcome_cancelled, 'Yes'],
-      [en.dashUnknownPayee, '₹25,000', en.tier_hold, 'R02, R01', en.outcome_continued, 'No'],
+      [en.dashUnknownPayee, '₹25,000', en.tier_hold, PULL_AND_NEW, en.outcome_continued, 'No'],
     ])
     expect(rowsOf(en.dashFlagged)).toEqual([['Quick Refund Desk', '4', en.band_2, 'Yes']])
+  })
+
+  it('marks reasons as English on a Hindi page, and shows an unknown code as it is', async () => {
+    mocked.fetchDashboard.mockResolvedValue({ ...DASHBOARD, holds: [{ ...HOLD, reason_codes: ['R05', 'R99'] }] })
+    await openDashboard()
+    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
+    const list = screen.getByText('You are on a call. Scammers often stay on the line.').closest('ul')!
+    expect(list.lang).toBe('en')
+    expect(within(list).getAllByRole('listitem')[1].textContent).toBe('R99')
   })
 
   it('never shows payee ids or internal kinds', async () => {
@@ -665,6 +675,8 @@ describe('design system', () => {
     await openPay()
     await click(en.themeDark)
     expect(document.documentElement.dataset.theme).toBe('dark')
+    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
+    expect(heading().textContent).toBe(hi.payTitle)
   })
 
   it('draws the money path from the form as it is filled in', async () => {
