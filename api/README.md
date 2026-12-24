@@ -1,6 +1,6 @@
 # api
 
-Owner: Nikhil. FastAPI service for [contract v1.3](../docs/API_CONTRACT.md).
+Owner: Nikhil. FastAPI service for [contract v1.4](../docs/API_CONTRACT.md).
 
 ## What is STUB
 [app/scoring/stub.py](app/scoring/stub.py) is a **STUB**: a feature builder, rules and an additive score with hand-picked weights. It is not a trained model and its scores mean nothing beyond the demo. It runs only with `VIGIL_SCORER=stub`, for work that does not need the model, and `GET /v1/health` then returns `"scorer": "stub"`.

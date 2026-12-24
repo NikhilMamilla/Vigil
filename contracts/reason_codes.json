@@ -1,10 +1,10 @@
 {
-  "version": "1.3",
-  "note": "A code is shown only if its show_if holds on the actual feature values. The anomaly_score contribution is added to R03.",
+  "version": "1.4",
+  "note": "A code is shown only if its show_if holds on the actual feature values.",
   "codes": [
     {"code": "R01", "show_if": {"all": [{"feature": "is_first_payment_to_payee", "op": "==", "value": 1}]}, "features": ["payee_age_days", "is_first_payment_to_payee"], "en": "You are paying this payee for the first time.", "hi": "", "te": ""},
     {"code": "R02", "show_if": {"all": [{"feature": "req_pull", "op": "==", "value": 1}]}, "features": ["req_pull"], "en": "This asks you to pay money, not receive it.", "hi": "", "te": ""},
-    {"code": "R03", "show_if": {"all": [{"feature": "amount_ratio_median", "op": ">=", "value": 3}]}, "features": ["amount_ratio_median", "amount_ratio_p90", "log_amount", "anomaly_score"], "en": "This amount is far above what you usually pay.", "hi": "", "te": ""},
+    {"code": "R03", "show_if": {"all": [{"feature": "amount_ratio_median", "op": ">=", "value": 3}]}, "features": ["amount_ratio_median", "amount_ratio_p90", "log_amount"], "en": "This amount is far above what you usually pay.", "hi": "", "te": ""},
     {"code": "R04", "show_if": {"all": [{"feature": "payee_reports_30d", "op": ">=", "value": 1}]}, "features": ["payee_reports_30d"], "en": "Other people have reported this payee.", "hi": "", "te": ""},
     {"code": "R05", "show_if": {"all": [{"feature": "active_call", "op": "==", "value": 1}]}, "features": ["active_call", "call_minutes"], "en": "You are on a call. Scammers often stay on the line.", "hi": "", "te": ""},
     {"code": "R06", "show_if": {"all": [{"feature": "hour_deviation", "op": ">=", "value": 4}]}, "features": ["hour_deviation"], "en": "This payment is at an unusual hour for you.", "hi": "", "te": ""},

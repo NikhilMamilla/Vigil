@@ -1,5 +1,5 @@
 {
-  "version": "1.3",
+  "version": "1.4",
   "nudge_min": 0.30,
   "hold_min": 0.60,
   "hold_seconds": 60,

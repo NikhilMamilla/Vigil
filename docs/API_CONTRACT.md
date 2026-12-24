@@ -1,4 +1,4 @@
-# API contract v1.3
+# API contract v1.4
 
 JSON over HTTP. The endpoints are implemented in `api/`, with the scorer from `ml/` (a model trained on synthetic data).
 
@@ -9,7 +9,7 @@ JSON over HTTP. The endpoints are implemented in `api/`, with the scorer from `m
 - **Authentication:** none in v1. This is a demo contract and must not be exposed with real data.
 - **Env vars:** `VIGIL_DB_URL` (default `sqlite:///./vigil.db`), `VIGIL_MODEL_DIR` (model artifact bundle, default `ml/artifacts`), `VIGIL_ALLOWED_ORIGINS`, `VIGIL_SCORER` (`ml` or `stub`, default `ml`).
 - **Model artifacts:** the model files and `population.json` live together inside the artifact directory (`VIGIL_MODEL_DIR`, default ml/artifacts); `population.json` is read from there.
-- **Versioning:** this is contract v1.3; paths stay under `/v1`. Breaking changes need a version bump and must be announced to both developers.
+- **Versioning:** this is contract v1.4; paths stay under `/v1`. Breaking changes need a version bump and must be announced to both developers.
 
 ## GET /v1/health
 

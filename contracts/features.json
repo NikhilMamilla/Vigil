@@ -1,7 +1,7 @@
 {
-  "version": "1.3",
+  "version": "1.4",
   "population_fallback": "A payer with fewer than 5 completed payments uses median_amount, p90_amount and usual_hour from population.json inside the artifact directory (VIGIL_MODEL_DIR, default ml/artifacts) (computed from the training split). If the file is missing, fail with a clear error.",
-  "note": "Ordered model input features; the order is part of the contract. The scorer adds one internal feature, anomaly_score (Isolation Forest over log_amount, amount_ratio_median, hour_deviation, payments_last_hour), which API callers never supply.",
+  "note": "Ordered model input features; the order is part of the contract.",
   "features": [
     {"name": "payee_age_days", "type": "float", "description": "Days since the payee was first seen in the system, at payment time; 0 if new today."},
     {"name": "is_first_payment_to_payee", "type": "int (0/1)", "description": "1 if this payer has never paid this payee before."},
