@@ -82,7 +82,7 @@ python -m vigil_ml.eval.baselines --data ml/data/raw --out ml/reports/baselines.
 python -m vigil_ml.train --data ml/data/raw --out ml/artifacts --report ml/reports/model.md
 ```
 
-- Splits by IST day: train 0-59, early stopping 60-66, calibration 67-74, test 75 onward (scored once, at the end).
+- Splits by IST day: train 0-59, early stopping 60-66, calibration 67-74, test 75 onward (already viewed once, for v1, before v2 was scored on it).
 - XGBoost is trained on the 16 contract features with monotone constraints (`train.MONOTONE`: risk never falls as amount, call, first-payment, report, band, hour-deviation, pull or link signals rise, and never rises with payee age; `req_qr` and `payments_last_hour` are free), a 12-config grid and early stopping on PR-AUC; isotonic or Platt calibration is chosen by Brier score. v2 dropped the Isolation Forest: its `anomaly_score` added nothing measurable in v1.
 - `scorer.Scorer.load(dir).score(features)` returns `(risk, drivers)`: calibrated risk before rules, and XGBoost's exact TreeSHAP contributions (positive only, largest first). Loading fails, naming the file, if any artifact is missing.
 - Committed artifacts in `ml/artifacts/`: `model.json` (XGBoost), `calibrator.json`, `population.json`, `meta.json`. `model.json` depends on the exact numpy and xgboost versions pinned in `requirements.txt`; `requirements-serve.txt` lists what serving needs (no scikit-learn).
