@@ -159,7 +159,7 @@ Seeded demo users with sample payees, including one known honest payee, one new 
       "payees": [
         {"payee_id": "payee_honest_1", "label": "Known shop", "kind": "honest"},
         {"payee_id": "payee_new_1", "label": "New contact", "kind": "new"},
-        {"payee_id": "payee_mule_1", "label": "Reported account", "kind": "mule"}
+        {"payee_id": "payee_mule_1", "label": "Quick Refund Desk", "kind": "mule"}
       ]
     }
   ]
