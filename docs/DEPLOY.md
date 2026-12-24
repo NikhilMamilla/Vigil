@@ -7,7 +7,7 @@ You need a GitHub account with access to this repository, and free accounts on [
 ## Limits to know first
 
 - **Data does not last.** The free Render plan has no permanent disk. Every restart, redeploy or sleep deletes the database, and the API creates it again with the demo data.
-- **The scorer is a STUB.** `GET /v1/health` shows `"scorer": "stub"` until the real model is integrated. Stub scores come from hand-picked weights, not a trained model.
+- **The model is trained on synthetic data.** `GET /v1/health` shows `"scorer": "ml"` and the model version. Its scores say nothing about real payments.
 - **There is no login.** Anyone with the address can use the API and reset the demo data. Use synthetic data only.
 
 ## 1. API on Render
@@ -44,7 +44,7 @@ After this, every push to `main` redeploys the API.
    ```
 
 3. Save and let the service redeploy.
-4. Open the Vercel URL. You may see "Waking the Vigil service" for up to a minute, then "Who are you?" with six names.
+4. Open the Vercel URL. You may see "Waking the Vigil service" for a minute or more, then "Who are you?" with six names.
 
 Vercel also makes a separate preview address for each branch. Those are not in the list, so they show "Waking the Vigil service" for 90 seconds and then "Cannot reach the Vigil service". That is expected.
 
@@ -57,7 +57,7 @@ $api = "https://YOUR-API.onrender.com"
 $web = "https://YOUR-APP.vercel.app"
 ```
 
-**Health.** Expect `"status":"ok"`:
+**Health.** Expect `"status":"ok"` and `"scorer":"ml"`:
 
 ```powershell
 curl.exe -sS --max-time 120 "$api/v1/health"
@@ -89,14 +89,14 @@ curl.exe -sS -D - -o NUL -H "Origin: $web" "$api/v1/health"
 Then in the browser:
 
 - [ ] The Vercel URL shows six names.
-- [ ] `/dashboard` on the Vercel URL opens the placeholder page, not a 404.
+- [ ] `/dashboard` on the Vercel URL opens the dashboard, not a 404.
 - [ ] Demo shortcuts, "Request from a new payee above 10,000", Pay: shows "On hold".
 - [ ] Demo shortcuts, "Reported account", Pay: shows "Blocked".
 - [ ] "Reset demo data" shows "Demo data was reset."
 
 ## 5. Before every demo or recording
 
-The free API sleeps after 15 minutes without requests, and waking it takes about a minute.
+The free API sleeps after 15 minutes without requests. Render says waking takes about a minute. The API also loads the model on a small CPU share, so it can take longer than the app's 90-second wait. If it does, press **Retry**.
 
 - **On load,** the app shows "Waking the Vigil service" and waits up to 90 seconds. After that it shows "Cannot reach the Vigil service", and **Retry** starts the wait again.
 - **While the app is open in a visible tab,** it calls the health address every 10 minutes, so the server stays awake. This stops when the tab is hidden or closed, and does not run on `/dashboard`.
@@ -115,9 +115,9 @@ The keep-alive cannot wake a server that is already asleep, so before presenting
 | "Cannot reach the Vigil service" | Press Retry: the app then waits up to 90 seconds for the API to wake. If the message returns, check `VITE_API_BASE_URL` and `VIGIL_ALLOWED_ORIGINS`. |
 | Health works but the app does not | `VIGIL_ALLOWED_ORIGINS` must match the Vercel URL exactly, with no `/` at the end. |
 | Vercel build cannot find `package.json` | Set **Root Directory** to `web`. |
-| Render deploy fails at start | Read the service's **Logs**. With `VIGIL_SCORER=ml`, the API refuses to start without the model package and its files. |
+| Render deploy fails at start | Read the service's **Logs**. With `VIGIL_SCORER=ml`, the API refuses to start if a model file is missing, and the log names the file. |
 | A new version is broken | Render and Vercel both let you roll back to an earlier deploy from the deploy list. |
 
-## When the real model is ready
+## Switching the scorer
 
-Changing `VIGIL_SCORER` to `ml` is not enough. The Docker image does not contain `ml/` yet, so `api/Dockerfile`, `api/Dockerfile.dockerignore` and the API requirements must first include the model package and its files.
+`render.yaml` sets `VIGIL_SCORER` to `ml`. To run without the model, change it to `stub` there and push to `main`. The STUB scorer uses hand-picked weights and is not a trained model.

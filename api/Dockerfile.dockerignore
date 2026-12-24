@@ -3,4 +3,7 @@
 !api/requirements.txt
 !api/app
 !api/seed
+!ml/requirements-serve.txt
+!ml/vigil_ml
+!ml/artifacts
 **/__pycache__
