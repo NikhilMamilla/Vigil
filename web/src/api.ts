@@ -1,4 +1,4 @@
-// Types copied from docs/API_CONTRACT.md (contract v1.2). Request payloads are never logged.
+// Types copied from docs/API_CONTRACT.md (contract v1.4). Request payloads are never logged.
 
 export type Lang = 'en' | 'hi' | 'te'
 export type Tier = 'allow' | 'nudge' | 'hold' | 'block'

@@ -8,7 +8,7 @@ Owner: Nikhil. Vigil demo payment app (React, TypeScript, Vite). It calls the AP
 - **Call state:** a switch on the form, because phones restrict apps from reading it.
 - **What Vigil saw:** this panel ("Why?" on narrow screens) shows only what the app sent and what the API returned, including the scorer name from `/v1/health`.
 - **Scores:** the deployed API runs the model from `ml/`, trained on synthetic data. The local commands below set `VIGIL_SCORER` to `stub`, which runs a STUB scorer (hand-picked weights, not a trained model). All data is synthetic.
-- **Dashboard:** `/dashboard` shows what the API recorded for demo payments. It refreshes only when you press Refresh.
+- **Dashboard:** `/dashboard` shows what the API recorded for demo payments. It refreshes only when you press Refresh. The API returns reason codes there, so the page reads the sentences from `contracts/reason_codes.json`.
 
 ## Run (Windows, PowerShell)
 
@@ -67,7 +67,7 @@ A free server sleeps when idle. On load, and after Retry, the app waits up to 24
 - **Orange** marks the logo dot, the active tab and at most one key box per screen. It never means a warning.
 - **States** always have an icon and a word. `src/MoneyPath.tsx` draws the payment as a line from the payer to the payee.
 - **Fonts** are self-hosted (`src/fonts.ts`), so the app works offline. Their licences ship in `public/font-licenses.txt`. The icon licence is in `src/Icons.tsx`.
-- The Light/Dark choice is kept in the browser's `localStorage`.
+- The Light/Dark and language choices are kept in the browser's `localStorage`.
 
 ## Languages
 Strings are in `src/i18n`. English and Hindi are complete. Telugu is empty and falls back to English. A fluent reader must review Hindi and Telugu before the demo. Reasons come from the API, which has only English templates so far.
