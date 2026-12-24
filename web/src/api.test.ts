@@ -69,7 +69,7 @@ describe('API client', () => {
 
   it('checks health with a plain GET', async () => {
     fetchMock.mockResolvedValue(reply(200, { status: 'ok', scorer: 'stub' }))
-    await fetchHealth()
+    expect(await fetchHealth()).toBe('stub') // the only extra thing read from health
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/v1\/health$/)
     expect(fetchMock.mock.calls[0][1].method).toBe('GET')
     expect(fetchMock.mock.calls[0][1].body).toBeUndefined()
