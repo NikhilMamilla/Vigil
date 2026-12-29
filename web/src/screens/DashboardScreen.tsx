@@ -1,17 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import contract from '../../../contracts/reason_codes.json'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
 import * as api from '../api'
 import { Badge, TierBadge, type Tone } from '../Badge'
-import { useT, type Key } from '../i18n'
+import { LangContext, useT, type Key } from '../i18n'
 import type { IconName } from '../Icons'
 import { istTime, rupees } from '../payment'
+import { reasonText } from '../reasons'
 import { useKeepAlive, wakeService } from '../wake'
 import { Heading } from './Heading'
 import { UnreachableScreen } from './MessageScreen'
 import { WakeScreen } from './WakeScreen'
 
-/** The API returns only codes here. The contract has their sentences, so far in English. */
-const REASON: Record<string, string> = Object.fromEntries(contract.codes.map((c) => [c.code, c.en]))
 const TIERS: api.Tier[] = ['allow', 'nudge', 'hold', 'block']
 type Look = [Key, IconName, Tone]
 const BANDS: Look[] = [
@@ -28,6 +26,7 @@ const OUTCOMES: Record<'cancelled' | 'continued' | 'pending', Look> = {
 
 export function DashboardScreen() {
   const t = useT()
+  const lang = useContext(LangContext)
   const [loaded, setLoaded] = useState<{ data: api.Dashboard; at: string } | null>(null)
   const [state, setState] = useState<'waking' | 'loading' | 'ready' | 'failed'>('waking')
   useKeepAlive(state === 'ready')
@@ -111,9 +110,9 @@ export function DashboardScreen() {
               rupees(h.amount_inr),
               <TierBadge tier={h.tier} />,
               h.reason_codes.length ? (
-                <ul className="reason-list" lang="en">
+                <ul className="reason-list">
                   {h.reason_codes.map((code) => (
-                    <li key={code}>{REASON[code] ?? code}</li>
+                    <li key={code}>{reasonText(code, lang) ?? code}</li>
                   ))}
                 </ul>
               ) : (

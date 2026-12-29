@@ -60,9 +60,16 @@ def test_mule_payee_is_blocked_with_risk_at_least_090(client):
     assert [r["code"] for r in body["reasons"]] == ["R04", "R08", "R01"]
 
 
-def test_untranslated_language_falls_back_to_english(client):
+@pytest.mark.parametrize(("lang", "first"), [
+    ("hi", "यह अनुरोध आपसे पैसे मांगता है; इससे आपके खाते में पैसे नहीं आएंगे।"),
+    ("te", "ఈ అభ్యర్థన మీ నుండి డబ్బు అడుగుతోంది; మీకు డబ్బు రాదు."),
+])
+def test_reasons_are_in_the_requested_language(client, lang, first):
     english = client.post("/v1/score", json=new_hold()).json()["reasons"]
-    assert client.post("/v1/score", json=new_hold(lang="te")).json()["reasons"] == english
+    reasons = client.post("/v1/score", json=new_hold(lang=lang)).json()["reasons"]
+    assert [r["code"] for r in reasons] == [r["code"] for r in english]
+    assert reasons[0]["text"] == first
+    assert not {r["text"] for r in reasons} & {r["text"] for r in english}
 
 
 def test_ml_scorer_fails_loudly_when_unavailable(tmp_path):

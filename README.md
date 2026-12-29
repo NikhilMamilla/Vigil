@@ -93,7 +93,7 @@ Live timing, measured on the deployed service from one laptop:
 - **Some small honest payments are held.** For some demo users, ₹300 to a new contact is enough.
 - **Call state is simulated.** It is a switch on the form, because phones restrict apps from reading it.
 - **Free hosting.** The server sleeps when idle and loses its data on every restart. There is no login, so never send it real data.
-- **Languages.** The app is in English and Hindi. Telugu can be selected but still shows English, and the reasons are in English only.
+- **Languages.** The app and its reasons are in English, Hindi and Telugu. A fluent reader has not yet reviewed the Hindi and Telugu text.
 
 ## Run it locally
 

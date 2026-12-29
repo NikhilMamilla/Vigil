@@ -3,7 +3,7 @@ import type { Persona } from '../api'
 import { useT } from '../i18n'
 import { Icon } from '../Icons'
 import { MoneyPath } from '../MoneyPath'
-import { parseAmount, parseMinutes, REQUEST_TYPES, type Form } from '../payment'
+import { amountProblem, parseAmount, parseMinutes, REQUEST_TYPES, type Form } from '../payment'
 import { DemoShortcuts } from './DemoShortcuts'
 import { Heading } from './Heading'
 
@@ -23,7 +23,7 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
   const amountRef = useRef<HTMLInputElement>(null)
   const minutesRef = useRef<HTMLInputElement>(null)
   const set = (change: Partial<Form>) => onChange({ ...form, ...change })
-  const badAmount = parseAmount(form.amount) === null
+  const badAmount = amountProblem(form.amount)
   const badMinutes = form.onCall && parseMinutes(form.callMinutes) === null
 
   function submit(event: FormEvent) {
@@ -75,11 +75,11 @@ export function PayScreen({ persona, form, busy, onChange, onPay, onReset, onCha
               autoComplete="off"
               value={form.amount}
               onChange={(e) => set({ amount: e.target.value })}
-              aria-invalid={showErrors && badAmount}
+              aria-invalid={showErrors && badAmount !== null}
               aria-describedby="amount-error"
             />
           </div>
-          <ErrorText id="amount-error" text={showErrors && badAmount ? t('amountError') : ''} />
+          <ErrorText id="amount-error" text={showErrors && badAmount ? t(badAmount) : ''} />
         </div>
 
         <fieldset>

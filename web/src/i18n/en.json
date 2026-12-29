@@ -56,6 +56,7 @@
   "payee": "Pay to",
   "amount": "Amount in rupees",
   "amountError": "Enter an amount above 0, with at most 2 decimals.",
+  "amountLimit": "Enter ₹1,00,000 or less. This is the UPI limit for person-to-person payments.",
   "requestType": "How did this payment start?",
   "type_pay": "Pay",
   "type_pull": "Request from payee",

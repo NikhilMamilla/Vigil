@@ -1,5 +1,4 @@
 // REVIEW NEEDED: a fluent reader must check the Hindi and Telugu strings before the demo.
-// Telugu is still empty, so every Telugu key falls back to English.
 import { createContext, useContext, useState } from 'react'
 import type { Lang } from '../api'
 import en from './en.json'

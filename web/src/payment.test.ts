@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import contract from '../../contracts/reason_codes.json'
 import type { Persona, Tier } from './api'
 import { LANGUAGES, STRINGS, translate, type Key } from './i18n'
-import { istTimestamp, parseAmount, parseMinutes, screenForTier, shortcutForm } from './payment'
+import { amountProblem, istTimestamp, parseAmount, parseMinutes, screenForTier, shortcutForm } from './payment'
 
 const persona: Persona = {
   payer_id: 'payer_demo_1', name: 'Asha',
@@ -19,11 +20,17 @@ describe('payment rules', () => {
 
   it('treats an unknown tier as a hold', () => expect(screenForTier('later' as Tier)).toBe('hold'))
 
-  it.each([['1', 1], [' 25000 ', 25000], ['99.50', 99.5], ['0.01', 0.01]])('accepts amount "%s"', (text, value) =>
+  it.each([['1', 1], [' 25000 ', 25000], ['99.50', 99.5], ['0.01', 0.01],
+    ['10,000', 10000], ['1,00,000', 100000], ['100,000', 100000], [' 12,34,567.50 ', 1234567.5]])('accepts amount "%s"', (text, value) =>
     expect(parseAmount(text)).toBe(value))
 
-  it.each(['', '0', '0.00', '-5', '1e5', '10.999', '1,000', 'abc', 'Infinity'])('rejects amount "%s"', (text) =>
+  it.each(['', '0', '0.00', '-5', '1e5', '10.999', '1,5', '1,00', ',100', '1,,000', '1000,', '1,000,00', '1,000.5,0', 'abc', 'Infinity'])('rejects amount "%s"', (text) =>
     expect(parseAmount(text)).toBeNull())
+
+  it.each([
+    ['1,00,000', null], ['100000.00', null], ['1,00,000.01', 'amountLimit'], ['1,00,001', 'amountLimit'], ['200000', 'amountLimit'],
+    ['0', 'amountError'], ['', 'amountError'], ['1,5', 'amountError'],
+  ])('checks amount "%s" against the UPI limit', (text, problem) => expect(amountProblem(text)).toBe(problem))
 
   it.each([['0', 0], ['60', 60], ['61', null], ['60.5', null], ['-1', null], ['', null]])('reads minutes "%s"', (text, value) =>
     expect(parseMinutes(text)).toBe(value))
@@ -46,24 +53,29 @@ describe('payment rules', () => {
 describe('translations', () => {
   const keys = Object.keys(STRINGS.en) as Key[]
 
-  it('has the same keys everywhere, and full English and Hindi', () => {
+  it('has the same keys everywhere, and no empty string', () => {
     for (const { code } of LANGUAGES) expect(Object.keys(STRINGS[code]).sort()).toEqual([...keys].sort())
     for (const key of keys) {
-      expect(STRINGS.en[key]).not.toBe('')
-      expect(STRINGS.hi[key]).not.toBe('')
+      for (const { code } of LANGUAGES) expect(STRINGS[code][key], `${code}.${key}`).not.toBe('')
     }
   })
 
-  it('keeps the same placeholders in Hindi', () => {
+  it('keeps the same placeholders in Hindi and Telugu', () => {
     const names = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
-    for (const key of keys) expect(names(STRINGS.hi[key])).toEqual(names(STRINGS.en[key]))
+    for (const key of keys)
+      for (const lang of ['hi', 'te'] as const) expect(names(STRINGS[lang][key]), `${lang}.${key}`).toEqual(names(STRINGS.en[key]))
   })
 
-  it('falls back to English for an empty Telugu key only', () => {
-    expect(translate('te', 'cancelPayment')).toBe('Cancel payment')
+  it('falls back to English for an empty key only', () => {
     const original = STRINGS.te.cancelPayment
-    STRINGS.te.cancelPayment = 'filled'
-    expect(translate('te', 'cancelPayment')).toBe('filled')
+    expect(translate('te', 'cancelPayment')).toBe(original)
+    STRINGS.te.cancelPayment = ''
+    expect(translate('te', 'cancelPayment')).toBe('Cancel payment')
     STRINGS.te.cancelPayment = original
+  })
+
+  it('has every reason in every language', () => {
+    for (const reason of contract.codes)
+      for (const { code } of LANGUAGES) expect(reason[code], `${reason.code}.${code}`).not.toBe('')
   })
 })
