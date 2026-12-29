@@ -477,6 +477,10 @@ input[aria-invalid='true'] {
   color: var(--stop);
 }
 
+.error:not(:empty) {
+  padding-top: 8px; /* clear of the focus outline, which would cover Hindi and Telugu vowel signs */
+}
+
 .segments {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -663,7 +667,7 @@ input[aria-invalid='true'] {
 }
 
 .decision h1 {
-  margin-bottom: 4px;
+  margin-bottom: 8px;
   font: var(--t-decision);
 }
 

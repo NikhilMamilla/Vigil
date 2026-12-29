@@ -70,4 +70,6 @@ A free server sleeps when idle. On load, and after Retry, the app waits up to 24
 - The Light/Dark and language choices are kept in the browser's `localStorage`.
 
 ## Languages
-Strings are in `src/i18n`. English and Hindi are complete. Telugu is empty and falls back to English. A fluent reader must review Hindi and Telugu before the demo. Reasons come from the API, which has only English templates so far.
+Strings are in `src/i18n`. English, Hindi and Telugu are complete. A fluent reader must review Hindi and Telugu before the demo. Reason sentences live in `contracts/reason_codes.json`. The API returns them in the language of the request, and the app reads the same file for the dashboard and for a language change after a payment was checked.
+
+The hold screen at phone width: [Hindi](../docs/screenshots/hold-hi.png), [Telugu](../docs/screenshots/hold-te.png).

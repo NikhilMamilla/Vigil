@@ -104,6 +104,29 @@ describe('pay form', () => {
     expect(document.activeElement).toBe(screen.getByLabelText(en.amount))
   })
 
+  it('sends an amount typed with commas as a plain number', async () => {
+    mocked.scorePayment.mockResolvedValue(result('allow', []))
+    await openPay()
+    type(en.amount, '10,000')
+    await click(en.payButton)
+    expect(mocked.scorePayment.mock.calls[0][0].amount_inr).toBe(10000)
+  })
+
+  it.each([['en', en], ['hi', hi], ['te', te]] as const)('stops an amount over the UPI limit in %s', async (lang, strings) => {
+    mocked.scorePayment.mockResolvedValue(result('allow', []))
+    await openPay()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: lang } })
+    type(strings.amount, '1,00,001')
+    await click(strings.payButton)
+    expect(screen.getByText(strings.amountLimit)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByLabelText(strings.amount))
+    expect(mocked.scorePayment).not.toHaveBeenCalled()
+    type(strings.amount, '1,00,000')
+    expect(screen.queryByText(strings.amountLimit)).toBeNull()
+    await click(strings.payButton)
+    expect(mocked.scorePayment.mock.calls[0][0].amount_inr).toBe(100000)
+  })
+
   it('checks minutes only while the call simulation is on', async () => {
     mocked.scorePayment.mockResolvedValue(result('allow', []))
     await openPay()
@@ -150,9 +173,9 @@ describe('pay form', () => {
 })
 
 describe('neutral wording', () => {
-  const BANNED = /mule|scam|fraud|report|risk|honest|suspicious|धोखा|ठग|शिकायत|जोखिम|ईमानदार|संदिग्ध/i
+  const BANNED = /mule|scam|fraud|report|risk|honest|suspicious|धोखा|ठग|शिकायत|जोखिम|ईमानदार|संदिग्ध|మోస|ఫిర్యాదు|నకిలీ|రిస్క్|అనుమానాస్పద/i
 
-  it.each([['en', en], ['hi', hi]] as const)('shows no telling words on the Pay screen in %s', async (lang, strings) => {
+  it.each([['en', en], ['hi', hi], ['te', te]] as const)('shows no telling words on the Pay screen in %s', async (lang, strings) => {
     mocked.scorePayment.mockRejectedValue(new api.ApiError('rejected', 422))
     await openPay()
     fireEvent.change(screen.getByRole('combobox'), { target: { value: lang } })
@@ -174,7 +197,7 @@ describe('neutral wording', () => {
     await click(strings.payButton)
     expect(visible()).toContain(strings.rejected)
     expect(visible()).not.toMatch(BANNED)
-    for (const text of [strings.checking, strings.resetDone]) expect(text).not.toMatch(BANNED)
+    for (const text of [strings.checking, strings.resetDone, strings.amountLimit]) expect(text).not.toMatch(BANNED)
   })
 })
 
@@ -485,16 +508,16 @@ describe('service and language', () => {
     expect(mocked.scorePayment.mock.calls[1][0].amount_inr).toBe(700)
   })
 
-  it('switches to Hindi and asks the API for Hindi reasons', async () => {
+  it.each([['hi', hi], ['te', te]] as const)('switches to %s and asks the API for its reasons', async (lang, strings) => {
     mocked.scorePayment.mockResolvedValue(result('block'))
     await openPay()
-    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
-    expect(heading().textContent).toBe(hi.payTitle)
-    expect(document.documentElement.lang).toBe('hi')
-    type(hi.amount, '700')
-    await click(hi.payButton)
-    expect(mocked.scorePayment.mock.calls[0][0].lang).toBe('hi')
-    expect(heading().textContent).toBe(hi.blockTitle)
+    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: lang } })
+    expect(heading().textContent).toBe(strings.payTitle)
+    expect(document.documentElement.lang).toBe(lang)
+    type(strings.amount, '700')
+    await click(strings.payButton)
+    expect(mocked.scorePayment.mock.calls[0][0].lang).toBe(lang)
+    expect(heading().textContent).toBe(strings.blockTitle)
   })
 
   it('keeps the language after a page load, and ignores an unknown saved one', async () => {
@@ -509,11 +532,17 @@ describe('service and language', () => {
     expect(heading().textContent).toBe(en.payTitle)
   })
 
-  it('shows English for Telugu while its strings are empty', async () => {
-    await openPay()
-    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'te' } })
-    expect(heading().textContent).toBe(en.payTitle)
-    expect(document.documentElement.lang).toBe('en')
+  it('changes the reasons too when the language changes on the hold screen', async () => {
+    const reasons = [{ code: 'R01', text: 'As returned' }, { code: 'R99', text: 'Unknown code' }]
+    await payTo({ ...result('hold'), reasons })
+    const shown = () => within(screen.getAllByRole('list')[0]).getAllByRole('listitem').map((li) => li.textContent)
+    const choose = (lang: string) => fireEvent.change(screen.getByRole('combobox'), { target: { value: lang } })
+    await pass(20_000)
+    choose('te')
+    expect(shown()).toEqual(['మీరు ఈ వ్యక్తికి మొదటిసారి డబ్బు పంపుతున్నారు.', 'Unknown code'])
+    expect(screen.getByTestId('countdown').textContent).toBe('40 సెకన్లు మిగిలాయి') // the wait does not restart
+    choose('en')
+    expect(shown()).toEqual(['As returned', 'Unknown code'])
   })
 })
 
@@ -579,12 +608,14 @@ describe('dashboard', () => {
     expect(rowsOf(en.dashFlagged)).toEqual([['Quick Refund Desk', '4', en.band_2, 'Yes']])
   })
 
-  it('marks reasons as English on a Hindi page, and shows an unknown code as it is', async () => {
+  it.each([
+    ['hi', 'आप कॉल पर हैं। ठग अक्सर लाइन पर रहकर भुगतान करवाते हैं।'],
+    ['te', 'మీరు కాల్‌లో ఉన్నారు. మోసగాళ్లు తరచుగా లైన్‌లో ఉండి చెల్లింపు చేయిస్తారు.'],
+  ])('shows reasons in %s, and an unknown code as it is', async (lang, text) => {
     mocked.fetchDashboard.mockResolvedValue({ ...DASHBOARD, holds: [{ ...HOLD, reason_codes: ['R05', 'R99'] }] })
     await openDashboard()
-    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: 'hi' } })
-    const list = screen.getByText('You are on a call. Scammers often stay on the line.').closest('ul')!
-    expect(list.lang).toBe('en')
+    fireEvent.change(screen.getByRole('combobox', { name: en.language }), { target: { value: lang } })
+    const list = screen.getByText(text).closest('ul')!
     expect(within(list).getAllByRole('listitem')[1].textContent).toBe('R99')
   })
 
@@ -747,9 +778,8 @@ describe('design system', () => {
     expect(within(why).getByText('R01')).toBeTruthy()
   })
 
-  it('has every string in Hindi, and every key in Telugu', () => {
-    expect(Object.keys(hi)).toEqual(Object.keys(en))
-    expect(Object.values(hi).every(Boolean)).toBe(true)
-    expect(Object.keys(te)).toEqual(Object.keys(en))
+  it.each([['Hindi', hi], ['Telugu', te]])('has every string in %s', (_, strings) => {
+    expect(Object.keys(strings)).toEqual(Object.keys(en))
+    expect(Object.values(strings).every(Boolean)).toBe(true)
   })
 })

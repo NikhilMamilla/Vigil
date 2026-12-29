@@ -18,11 +18,24 @@ export const emptyForm = (persona: Persona): Form => ({
   callMinutes: '10',
 })
 
-/** A positive rupee amount with at most two decimals, or null. */
+/** The UPI limit for one person-to-person payment, in rupees. */
+const UPI_LIMIT = 100_000
+
+/**
+ * A positive rupee amount with at most two decimals, or null. Commas may group digits the Indian
+ * way (1,00,000) or in thousands (100,000). "1,5" is refused, because it could mean 1.5 or 15.
+ */
 export function parseAmount(text: string): number | null {
   const clean = text.trim()
-  const value = /^\d{1,12}(\.\d{1,2})?$/.test(clean) ? Number(clean) : 0
+  const value = /^(\d{1,12}|\d{1,3}(,\d{2,3}){0,4},\d{3})(\.\d{1,2})?$/.test(clean) ? Number(clean.replaceAll(',', '')) : 0
   return value > 0 ? value : null
+}
+
+/** The message for an amount that cannot be sent, or null when it is fine. */
+export function amountProblem(text: string): 'amountError' | 'amountLimit' | null {
+  const value = parseAmount(text)
+  if (value === null) return 'amountError'
+  return value > UPI_LIMIT ? 'amountLimit' : null
 }
 
 /** Whole or part minutes from 0 to 60, or null. */

@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import * as api from './api'
-import { LangContext, LANGUAGES, STRINGS, translate, useLang, type Key } from './i18n'
+import { LangContext, LANGUAGES, translate, useLang, type Key } from './i18n'
 import { emptyForm, istTimestamp, parseAmount, parseMinutes, rupees, screenForTier, type Form } from './payment'
 import { Icon } from './Icons'
 import { MoneyPath, type PathState } from './MoneyPath'
+import { inLanguage } from './reasons'
 import { DashboardScreen } from './screens/DashboardScreen'
 import { DoneScreen, UnreachableScreen, type Ending } from './screens/MessageScreen'
 import { PayScreen } from './screens/PayScreen'
@@ -18,7 +19,7 @@ import { useKeepAlive, wakeService } from './wake'
 type Step =
   | { at: 'persona' }
   | { at: 'pay' }
-  | { at: 'result'; result: api.ScoreResponse; heldFor: boolean }
+  | { at: 'result'; result: api.ScoreResponse; asked: api.Lang; heldFor: boolean }
   | { at: 'done'; ending: Ending }
 
 /** An unknown tier is shown as a hold, like its screen. */
@@ -33,8 +34,7 @@ export function App() {
   const isDashboard = window.location.pathname.replace(/\/+$/, '') === '/dashboard'
 
   useEffect(() => {
-    // While Telugu is empty the page text is English, so screen readers must read it as English.
-    document.documentElement.lang = STRINGS[lang].payTitle ? lang : 'en'
+    document.documentElement.lang = lang
   }, [lang])
 
   return (
@@ -145,7 +145,7 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
     }
     const result = await api.scorePayment(request)
     setSeen({ request, result })
-    setStep({ at: 'result', result, heldFor: false })
+    setStep({ at: 'result', result, asked: lang, heldFor: false })
   }
 
   /** Sends the outcomes in order. An unknown request ends the flow; repeats count as saved. */
@@ -191,7 +191,8 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
       )
     }
 
-    const { result, heldFor } = step
+    const { asked, heldFor } = step
+    const result = inLanguage(step.result, asked, lang)
     const id = result.request_id
     const payee = persona.payees.find((p) => p.payee_id === form.payeeId)?.label ?? form.payeeId
     const amount = parseAmount(form.amount)
@@ -218,7 +219,7 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
           {...common}
           result={result}
           onReport={onReport}
-          onContinue={() => setStep({ at: 'result', result, heldFor: true })}
+          onContinue={() => setStep({ ...step, heldFor: true })}
         />
       )
     }
@@ -226,6 +227,7 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
     return <PinScreen {...common} summary={t('summary', { amount: rupees(amount ?? 0), payee })} nudge={nudge} onConfirm={onConfirm} />
   }
 
+  const shown = seen && { ...seen, result: inLanguage(seen.result, seen.request.lang, lang) }
   return (
     <div className="columns">
       <main>
@@ -233,9 +235,9 @@ function PaymentFlow({ lang }: { lang: api.Lang }) {
           {notice ? t(notice) : busy && step.at === 'pay' ? t('checking') : ''}
         </p>
         {screen()}
-        {!wide && seen && step.at === 'result' && !waking && !retry && <WhyDisclosure seen={seen} scorer={scorer} />}
+        {!wide && shown && step.at === 'result' && !waking && !retry && <WhyDisclosure seen={shown} scorer={scorer} />}
       </main>
-      {wide && <SawPanel seen={seen} scorer={scorer} />}
+      {wide && <SawPanel seen={shown} scorer={scorer} />}
     </div>
   )
 }

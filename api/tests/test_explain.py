@@ -67,6 +67,10 @@ def test_cap_per_tier(tier, count):
     assert len(codes(f, given, [], tier, "en")) == count
 
 
+def test_every_reason_has_every_language():
+    assert [(c, lang) for c, entry in explain.CODES.items() for lang in ("en", "hi", "te") if not entry[lang]] == []
+
+
 def test_language_with_english_fallback(monkeypatch):
     f = features(req_pull=1, active_call=1)
     given = drivers(req_pull=0.5, active_call=0.2)
